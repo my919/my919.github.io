@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"my919.github.io","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="第十二章：RAG 效果评估与优化：从切分、重排到指标闭环概念基础 RAG 不是一条链，而是三段管道：召回决定”有没有找到”，排序决定”好文档排不排前面”，生成决定”有没有照着写”。三段独立失败、独立修复，把它们混成一句”效果不好”，就永远调不到点上。 评估要分层再做：检索侧看 Recall@K &#x2F; MRR &#x2F; nDCG，改一次几分钟就能重跑；生成侧看忠实度与相关性，跑一次几十分">
+<meta property="og:type" content="article">
+<meta property="og:title" content="第十二章：RAG 效果评估与优化：从切分、重排到指标闭环">
+<meta property="og:url" content="https://my919.github.io/ai-engineering/11-rag-evaluation-optimization/index.html">
+<meta property="og:site_name" content="my">
+<meta property="og:description" content="第十二章：RAG 效果评估与优化：从切分、重排到指标闭环概念基础 RAG 不是一条链，而是三段管道：召回决定”有没有找到”，排序决定”好文档排不排前面”，生成决定”有没有照着写”。三段独立失败、独立修复，把它们混成一句”效果不好”，就永远调不到点上。 评估要分层再做：检索侧看 Recall@K &#x2F; MRR &#x2F; nDCG，改一次几分钟就能重跑；生成侧看忠实度与相关性，跑一次几十分">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-11-28T01:10:00.000Z">
+<meta property="article:modified_time" content="2026-11-28T04:51:07.378Z">
+<meta property="article:author" content="my">
+<meta property="article:tag" content="RAG">
+<meta property="article:tag" content="人工智能">
+<meta property="article:tag" content="向量数据库">
+<meta property="article:tag" content="搜索引擎">
+<meta property="article:tag" content="机器学习">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://my919.github.io/ai-engineering/11-rag-evaluation-optimization/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://my919.github.io/ai-engineering/11-rag-evaluation-optimization/","path":"ai-engineering/11-rag-evaluation-optimization/","title":"第十二章：RAG 效果评估与优化：从切分、重排到指标闭环"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>第十二章：RAG 效果评估与优化：从切分、重排到指标闭环 | my</title>
+  
+
+
+
+
+
+
+
+
+  
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hexo-generator-searchdb/1.5.0/search.js" integrity="sha256-xFC6PJ82SL9b3WkGjFavNiA9gm5z6UBxWPiu4CYjptg=" crossorigin="anonymous" defer></script>
+<script src="/js/third-party/search/local-search.js" defer></script>
+
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+
+
+
+  
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><script class="next-config" data-name="mathjax" type="application/json">{"enable":true,"tags":"ams","display_overflow":"scroll","js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-mml-chtml.js","integrity":"sha256-ihPtDDm7pTmSF9ViEsItlvsrBTsNkz0MOXMchzOwCQw="}}</script>
+<script src="/js/third-party/math/mathjax.js" defer></script>
+
+
+<style>
+.links-of-author-item a[href*="gitee.com"] i {
+  display: inline-block;
+  width: 1.25em;
+  height: 1.25em;
+  background: #C71D23;
+  border-radius: 3px;
+  position: relative;
+  vertical-align: middle;
+  line-height: 1.25em;
+  text-align: center;
+  font-size: 0.75em;
+  color: #fff;
+  font-weight: bold;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.links-of-author-item a[href*="gitee.com"] i::before {
+  content: "G";
+}
+.links-of-author-item a[href*="gitee.com"] i > * {
+  display: none;
+}
+</style>
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+<style>mjx-container[jax="SVG"] {
+  direction: ltr;
+}
+
+mjx-container[jax="SVG"] > svg {
+  overflow: visible;
+}
+
+mjx-container[jax="SVG"][display="true"] {
+  display: block;
+  text-align: center;
+  margin: 1em 0;
+}
+
+mjx-container[jax="SVG"][justify="left"] {
+  text-align: left;
+}
+
+mjx-container[jax="SVG"][justify="right"] {
+  text-align: right;
+}
+
+g[data-mml-node="merror"] > g {
+  fill: red;
+  stroke: red;
+}
+
+g[data-mml-node="merror"] > rect[data-background] {
+  fill: yellow;
+  stroke: none;
+}
+
+g[data-mml-node="mtable"] > line[data-line] {
+  stroke-width: 70px;
+  fill: none;
+}
+
+g[data-mml-node="mtable"] > rect[data-frame] {
+  stroke-width: 70px;
+  fill: none;
+}
+
+g[data-mml-node="mtable"] > .mjx-dashed {
+  stroke-dasharray: 140;
+}
+
+g[data-mml-node="mtable"] > .mjx-dotted {
+  stroke-linecap: round;
+  stroke-dasharray: 0,140;
+}
+
+g[data-mml-node="mtable"] > svg {
+  overflow: visible;
+}
+
+[jax="SVG"] mjx-tool {
+  display: inline-block;
+  position: relative;
+  width: 0;
+  height: 0;
+}
+
+[jax="SVG"] mjx-tool > mjx-tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+mjx-tool > mjx-tip {
+  display: inline-block;
+  padding: .2em;
+  border: 1px solid #888;
+  font-size: 70%;
+  background-color: #F8F8F8;
+  color: black;
+  box-shadow: 2px 2px 5px #AAAAAA;
+}
+
+g[data-mml-node="maction"][data-toggle] {
+  cursor: pointer;
+}
+
+mjx-status {
+  display: block;
+  position: fixed;
+  left: 1em;
+  bottom: 1em;
+  min-width: 25%;
+  padding: .2em .4em;
+  border: 1px solid #888;
+  font-size: 90%;
+  background-color: #F8F8F8;
+  color: black;
+}
+
+foreignObject[data-mjx-xml] {
+  font-family: initial;
+  line-height: normal;
+  overflow: visible;
+}
+
+.MathJax path {
+  stroke-width: 3;
+}
+
+mjx-container[display="true"] {
+  overflow: auto hidden;
+}
+
+mjx-container[display="true"] + br {
+  display: none;
+}
+</style></head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">my</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索引擎" role="button">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>标签</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>分类</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>归档</a></li><li class="menu-item menu-item-project"><a href="/project/" rel="section"><i class="fa fa-briefcase fa-fw"></i>项目</a></li><li class="menu-item menu-item-service"><a href="/service/" rel="section"><i class="fa fa-server fa-fw"></i>服务</a></li><li class="menu-item menu-item-springboot"><a href="/springboot/" rel="section"><i class="fa fa-leaf fa-fw"></i>SpringBoot</a></li><li class="menu-item menu-item-springcloudalibaba"><a href="/springcloudalibaba/" rel="section"><i class="fa fa-cloud fa-fw"></i>SpringCloudAlibaba</a></li><li class="menu-item menu-item-database"><a href="/database/" rel="section"><i class="fa fa-database fa-fw"></i>数据库</a></li><li class="menu-item menu-item-distributed"><a href="/distributed/" rel="section"><i class="fa fa-project-diagram fa-fw"></i>分布式</a></li><li class="menu-item menu-item-python"><a href="/python/" rel="section"><i class="fab fa-python fa-fw"></i>Python</a></li><li class="menu-item menu-item-java"><a href="/java/" rel="section"><i class="fab fa-java fa-fw"></i>Java</a></li><li class="menu-item menu-item-linux"><a href="/linux/" rel="section"><i class="fab fa-linux fa-fw"></i>Linux</a></li><li class="menu-item menu-item-redis"><a href="/redis/" rel="section"><i class="fa fa-bolt fa-fw"></i>Redis 缓存</a></li><li class="menu-item menu-item-golang"><a href="/golang/" rel="section"><i class="fa fa-code fa-fw"></i>Go 语言</a></li><li class="menu-item menu-item-jvm"><a href="/jvm/" rel="section"><i class="fa fa-coffee fa-fw"></i>JVM</a></li><li class="menu-item menu-item-c"><a href="/c/" rel="section"><i class="fa fa-file-code fa-fw"></i>C 语言</a></li><li class="menu-item menu-item-rust"><a href="/rust/" rel="section"><i class="fa fa-cog fa-fw"></i>Rust 语言</a></li><li class="menu-item menu-item-nodejs"><a href="/nodejs/" rel="section"><i class="fab fa-node-js fa-fw"></i>Node.js 全栈</a></li><li class="menu-item menu-item-algorithm"><a href="/algorithm/" rel="section"><i class="fa fa-code-branch fa-fw"></i>数据结构与算法</a></li><li class="menu-item menu-item-linear-algebra"><a href="/linear-algebra/" rel="section"><i class="fa fa-square-root-alt fa-fw"></i>MIT 线性代数</a></li><li class="menu-item menu-item-advanced-math"><a href="/advanced-math/" rel="section"><i class="fa fa-calculator fa-fw"></i>高等数学</a></li><li class="menu-item menu-item-concurrency"><a href="/concurrency/" rel="section"><i class="fa fa-random fa-fw"></i>并发编程</a></li><li class="menu-item menu-item-network"><a href="/network/" rel="section"><i class="fa fa-network-wired fa-fw"></i>计算机网络</a></li><li class="menu-item menu-item-realtime"><a href="/realtime/" rel="section"><i class="fa fa-broadcast-tower fa-fw"></i>实时通信</a></li><li class="menu-item menu-item-api"><a href="/api/" rel="section"><i class="fa fa-code fa-fw"></i>API 与接口</a></li><li class="menu-item menu-item-netty"><a href="/netty/" rel="section"><i class="fa fa-plug fa-fw"></i>Netty</a></li><li class="menu-item menu-item-mq"><a href="/mq/" rel="section"><i class="fa fa-exchange fa-fw"></i>消息队列</a></li><li class="menu-item menu-item-mysql"><a href="/mysql/" rel="section"><i class="fa fa-database fa-fw"></i>MySQL 深入</a></li><li class="menu-item menu-item-dal"><a href="/dal/" rel="section"><i class="fa fa-layer-group fa-fw"></i>数据访问层</a></li><li class="menu-item menu-item-search"><a href="/search/" rel="section"><i class="fa fa-search fa-fw"></i>搜索引擎</a></li><li class="menu-item menu-item-datascience"><a href="/datascience/" rel="section"><i class="fa fa-chart-bar fa-fw"></i>数据工程</a></li><li class="menu-item menu-item-design"><a href="/design/" rel="section"><i class="fa fa-cubes fa-fw"></i>设计模式</a></li><li class="menu-item menu-item-architecture"><a href="/architecture/" rel="section"><i class="fa fa-drafting-compass fa-fw"></i>系统架构</a></li><li class="menu-item menu-item-blockchain"><a href="/blockchain/" rel="section"><i class="fa fa-link fa-fw"></i>区块链</a></li><li class="menu-item menu-item-codereview"><a href="/codereview/" rel="section"><i class="fa fa-search fa-fw"></i>工程规范与代码质量</a></li><li class="menu-item menu-item-test"><a href="/test/" rel="section"><i class="fa fa-vial fa-fw"></i>自动化测试</a></li><li class="menu-item menu-item-docker"><a href="/docker/" rel="section"><i class="fab fa-docker fa-fw"></i>Docker 容器化</a></li><li class="menu-item menu-item-kubernetes"><a href="/kubernetes/" rel="section"><i class="fa fa-dharmachakra fa-fw"></i>云原生与 Kubernetes</a></li><li class="menu-item menu-item-devops"><a href="/devops/" rel="section"><i class="fa fa-infinity fa-fw"></i>DevOps 与平台工程</a></li><li class="menu-item menu-item-nginx"><a href="/nginx/" rel="section"><i class="fa fa-balance-scale fa-fw"></i>Nginx</a></li><li class="menu-item menu-item-observability"><a href="/observability/" rel="section"><i class="fa fa-chart-line fa-fw"></i>可观测与稳定性</a></li><li class="menu-item menu-item-performance"><a href="/performance/" rel="section"><i class="fa fa-tachometer-alt fa-fw"></i>性能优化</a></li><li class="menu-item menu-item-security"><a href="/security/" rel="section"><i class="fa fa-shield-alt fa-fw"></i>安全</a></li><li class="menu-item menu-item-tool"><a href="/tool/" rel="section"><i class="fa fa-tools fa-fw"></i>工具与效率</a></li><li class="menu-item menu-item-frontend"><a href="/frontend/" rel="section"><i class="fa fa-desktop fa-fw"></i>前端与移动端</a></li><li class="menu-item menu-item-vue"><a href="/vue/" rel="section"><i class="fab fa-vuejs fa-fw"></i>Vue</a></li><li class="menu-item menu-item-ai"><a href="/ai/" rel="section"><i class="fa fa-robot fa-fw"></i>人工智能</a></li><li class="menu-item menu-item-ai-engineering"><a href="/ai-engineering/" rel="section"><i class="fa fa-brain fa-fw"></i>AI 工程化</a></li><li class="menu-item menu-item-embedded"><a href="/embedded/" rel="section"><i class="fa fa-microchip fa-fw"></i>嵌入式与机器人</a></li><li class="menu-item menu-item-opencv"><a href="/opencv/" rel="section"><i class="fa fa-eye fa-fw"></i>OpenCV</a></li><li class="menu-item menu-item-video"><a href="/video/" rel="section"><i class="fa fa-video fa-fw"></i>音视频</a></li><li class="menu-item menu-item-management"><a href="/management/" rel="section"><i class="fa fa-users fa-fw"></i>职业与管理</a></li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>搜索引擎
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+      <div class="search-header">
+        <span class="search-icon">
+          <i class="fa fa-search"></i>
+        </span>
+        <div class="search-input-container">
+          <input autocomplete="off" autocapitalize="off" maxlength="80"
+                placeholder="搜索..." spellcheck="false"
+                type="search" class="search-input">
+        </div>
+        <span class="popup-btn-close" role="button">
+          <i class="fa fa-times-circle"></i>
+        </span>
+      </div>
+      <div class="search-result-container">
+        <div class="search-result-icon">
+          <i class="fa fa-spinner fa-pulse fa-5x"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-1"><a class="nav-link" href="#%E7%AC%AC%E5%8D%81%E4%BA%8C%E7%AB%A0%EF%BC%9ARAG-%E6%95%88%E6%9E%9C%E8%AF%84%E4%BC%B0%E4%B8%8E%E4%BC%98%E5%8C%96%EF%BC%9A%E4%BB%8E%E5%88%87%E5%88%86%E3%80%81%E9%87%8D%E6%8E%92%E5%88%B0%E6%8C%87%E6%A0%87%E9%97%AD%E7%8E%AF"><span class="nav-number">1.</span> <span class="nav-text">第十二章：RAG 效果评估与优化：从切分、重排到指标闭环</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%A6%82%E5%BF%B5%E5%9F%BA%E7%A1%80"><span class="nav-number">1.1.</span> <span class="nav-text">概念基础</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%80%E3%80%81%E4%B8%BA%E4%BB%80%E4%B9%88-RAG-%E9%9C%80%E8%A6%81%E8%AF%84%E4%BC%B0%EF%BC%9A%E4%B8%89%E6%AE%B5%E5%90%84%E8%87%AA%E7%9A%84%E5%A4%B1%E8%B4%A5%E6%A8%A1%E5%BC%8F"><span class="nav-number">1.2.</span> <span class="nav-text">一、为什么 RAG 需要评估：三段各自的失败模式</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BA%8C%E3%80%81%E5%88%87%E5%88%86%E7%AD%96%E7%95%A5%EF%BC%9A%E5%9B%BA%E5%AE%9A%E7%AA%97%E5%8F%A3%E3%80%81%E8%AF%AD%E4%B9%89%E5%88%87%E5%88%86%E3%80%81%E7%88%B6%E5%AD%90%E5%9D%97%E3%80%81%E5%85%83%E6%95%B0%E6%8D%AE%E5%A2%9E%E5%BC%BA"><span class="nav-number">1.3.</span> <span class="nav-text">二、切分策略：固定窗口、语义切分、父子块、元数据增强</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%89%E3%80%81%E6%A3%80%E7%B4%A2%E8%B4%A8%E9%87%8F%EF%BC%9A%E6%B7%B7%E5%90%88%E6%A3%80%E7%B4%A2%E3%80%81%E6%9F%A5%E8%AF%A2%E6%94%B9%E5%86%99%E3%80%81%E8%BF%87%E6%BB%A4%E4%B8%8E%E5%A4%9A%E8%B7%AF%E5%8F%AC%E5%9B%9E"><span class="nav-number">1.4.</span> <span class="nav-text">三、检索质量：混合检索、查询改写、过滤与多路召回</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%9B%9B%E3%80%81%E9%87%8D%E6%8E%92%EF%BC%9ACross-Encoder-%E4%B8%8E-ColBERT-%E7%9A%84%E9%80%82%E7%94%A8%E8%BE%B9%E7%95%8C"><span class="nav-number">1.5.</span> <span class="nav-text">四、重排：Cross-Encoder 与 ColBERT 的适用边界</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BA%94%E3%80%81%E7%94%9F%E6%88%90%E7%BA%A6%E6%9D%9F%EF%BC%9A%E4%B8%8A%E4%B8%8B%E6%96%87%E5%8E%BB%E5%99%AA%E3%80%81%E5%BC%95%E7%94%A8%E4%B8%8E%E6%8B%92%E7%AD%94"><span class="nav-number">1.6.</span> <span class="nav-text">五、生成约束：上下文去噪、引用与拒答</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%85%AD%E3%80%81%E6%8C%87%E6%A0%87%E4%BD%93%E7%B3%BB%EF%BC%9ARecall-K%E3%80%81MRR%E3%80%81nDCG-%E4%B8%8E%E5%BF%A0%E5%AE%9E%E5%BA%A6"><span class="nav-number">1.7.</span> <span class="nav-text">六、指标体系：Recall@K、MRR、nDCG 与忠实度</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%83%E3%80%81%E8%AF%84%E4%BC%B0%E9%9B%86%E4%B8%8E%E8%87%AA%E5%8A%A8%E5%8C%96%EF%BC%9A%E9%BB%84%E9%87%91%E9%9B%86%E3%80%81LLM-as-judge-%E7%9A%84%E5%81%8F%E5%B7%AE%E3%80%81%E5%9B%9E%E5%BD%92%E9%97%A8%E7%A6%81"><span class="nav-number">1.8.</span> <span class="nav-text">七、评估集与自动化：黄金集、LLM-as-judge 的偏差、回归门禁</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%85%AB%E3%80%81%E4%B8%80%E6%AC%A1%E7%9C%9F%E5%AE%9E%E8%B0%83%E4%BC%98%E7%9A%84%E6%8E%92%E6%9F%A5%E9%A1%BA%E5%BA%8F%E4%B8%8E%E5%B8%B8%E8%A7%81%E8%AF%AF%E5%8C%BA"><span class="nav-number">1.9.</span> <span class="nav-text">八、一次真实调优的排查顺序与常见误区</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E7%94%9F%E4%BA%A7%E5%AE%9E%E8%B7%B5%E6%B8%85%E5%8D%95"><span class="nav-number">1.10.</span> <span class="nav-text">生产实践清单</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%89%A9%E5%B1%95%E9%98%85%E8%AF%BB"><span class="nav-number">1.11.</span> <span class="nav-text">扩展阅读</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%9C%AC%E7%AB%A0%E5%B0%8F%E7%BB%93"><span class="nav-number">1.12.</span> <span class="nav-text">本章小结</span></a></li></ol></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">my</p>
+  <div class="site-description" itemprop="description"></div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">471</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">49</span>
+        <span class="site-state-item-name">分类</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">125</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author animated">
+      <span class="links-of-author-item">
+        <a href="https://github.com/my919" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;my919" rel="noopener me" target="_blank"><i class="fab fa-github fa-fw"></i>GitHub</a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="https://gitee.com/my919" title="Gitee → https:&#x2F;&#x2F;gitee.com&#x2F;my919" rel="noopener me" target="_blank"><i class="fab fa-gitee fa-fw"></i>Gitee</a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="mailto:yeal166@163.com" title="E-Mail → mailto:yeal166@163.com" rel="noopener me" target="_blank"><i class="fa fa-envelope fa-fw"></i>E-Mail</a>
+      </span>
+  </div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://my919.github.io/ai-engineering/11-rag-evaluation-optimization/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="my">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="my">
+      <meta itemprop="description" content="">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="第十二章：RAG 效果评估与优化：从切分、重排到指标闭环 | my">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          第十二章：RAG 效果评估与优化：从切分、重排到指标闭环
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+      
+
+      <time title="创建时间：2026-11-28 09:10:00 / 修改时间：12:51:07" itemprop="dateCreated datePublished" datetime="2026-11-28T09:10:00+08:00">2026-11-28</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">分类于</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/AI-%E5%B7%A5%E7%A8%8B%E5%8C%96/" itemprop="url" rel="index"><span itemprop="name">AI 工程化</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>9.5k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>9 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><h1 id="第十二章：RAG-效果评估与优化：从切分、重排到指标闭环"><a href="#第十二章：RAG-效果评估与优化：从切分、重排到指标闭环" class="headerlink" title="第十二章：RAG 效果评估与优化：从切分、重排到指标闭环"></a>第十二章：RAG 效果评估与优化：从切分、重排到指标闭环</h1><h2 id="概念基础"><a href="#概念基础" class="headerlink" title="概念基础"></a>概念基础</h2><ol>
+<li><strong>RAG 不是一条链，而是三段管道</strong>：召回决定”有没有找到”，排序决定”好文档排不排前面”，生成决定”有没有照着写”。<strong>三段独立失败、独立修复</strong>，把它们混成一句”效果不好”，就永远调不到点上。</li>
+<li><strong>评估要分层再做</strong>：检索侧看 Recall@K &#x2F; MRR &#x2F; nDCG，改一次几分钟就能重跑；生成侧看忠实度与相关性，跑一次几十分钟。<strong>快指标管日常迭代，慢指标管上线决策</strong>。</li>
+<li><strong>没有黄金集的调优是玄学</strong>：50~200 条带标注的问题，比任何”我感觉变好了”都可靠；黄金集要按问题类型分层，并且必须包含”库里没有答案”的样本。</li>
+<li><strong>上下文不是越多越好</strong>：无关块会稀释注意力，夹在中间的块最容易被忽略；正确姿势是<strong>先精排再拼装、按 Token 预算截断</strong>，而不是把 Top-10 硬塞进去。</li>
+<li><strong>绝对值不重要，相对变化才重要</strong>：同一个 faithfulness 分数在不同裁判模型下并不通用，<strong>固定裁判、固定评测集、盯版本间回归</strong>才是工程做法。</li>
+<li><strong>调优顺序由便宜到贵</strong>：切分参数 → 检索深度与融合 → 查询改写 → 重排模型 → 最后才动生成模型。前面的改动成本低、收益大，后面的改动贵且常常被前面的问题掩盖。</li>
+</ol>
+<blockquote>
+<p>本章承接 <a href="/ai-engineering/04-rag-vector-retrieval-practice/">第五章：RAG 与向量检索实战</a>：那一条链路能跑通，但跑通不等于效果好。本章只讲两件事——<strong>怎么知道它好不好，怎么把它调好</strong>。代码按 <strong>LangChain 0.3 &#x2F; OpenAI SDK 1.x &#x2F; RAGAS 0.2+</strong> 风格书写（沙箱未装依赖，未逐条运行验证），延迟数字为单卡 GPU 量级的经验值。</p>
+</blockquote>
+<hr>
+<h2 id="一、为什么-RAG-需要评估：三段各自的失败模式"><a href="#一、为什么-RAG-需要评估：三段各自的失败模式" class="headerlink" title="一、为什么 RAG 需要评估：三段各自的失败模式"></a>一、为什么 RAG 需要评估：三段各自的失败模式</h2><p>用户说”答得不准”，这句话背后至少有四种完全不同的病：文档根本没进候选集；进了候选集但排在截断线之后；进了上下文但关键句被切掉或淹没在噪声里；上下文完好无损而模型自己编了。四种病的处方分别是改切分、加重排、调拼装、动 Prompt 或换模型。<strong>不定位失败位置就直接改 Prompt，是 RAG 调优里最典型的浪费</strong>。</p>
+<table>
+<thead>
+<tr>
+<th>失败位置</th>
+<th>典型现象</th>
+<th>归因信号</th>
+<th>该改什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>召回</td>
+<td>反复答”资料中未提及”，但库里确实有</td>
+<td>期望文档不在 Top-20 候选中</td>
+<td>切分粒度、查询改写、加 BM25</td>
+</tr>
+<tr>
+<td>排序</td>
+<td>期望文档在 Top-20，却进不了 Top-4</td>
+<td>Recall@20 高而 Recall@4 低</td>
+<td>加 reranker、调融合比例</td>
+</tr>
+<tr>
+<td>拼装</td>
+<td>上下文里有答案，模型答不出</td>
+<td>同一问题给全文能答对</td>
+<td>Token 预算、去噪、块顺序</td>
+</tr>
+<tr>
+<td>生成</td>
+<td>上下文完整，答案事实错误</td>
+<td>faithfulness 低、引用对不上</td>
+<td>Prompt 约束、降温度、换模型</td>
+</tr>
+</tbody></table>
+<p>肉眼看二十条样本判断”变好了”并不可靠：三个百分点的差异在二十条里对应不到一条样本，本身就是噪声；而一次切分参数改动往往同时让一部分问题变好、另一部分变坏，<strong>只有固定评测集才能看到净值</strong>。建评测集是前期成本，它把”每次改动都重新猜一遍”变成”每次改动跑一遍脚本”。</p>
+<hr>
+<h2 id="二、切分策略：固定窗口、语义切分、父子块、元数据增强"><a href="#二、切分策略：固定窗口、语义切分、父子块、元数据增强" class="headerlink" title="二、切分策略：固定窗口、语义切分、父子块、元数据增强"></a>二、切分策略：固定窗口、语义切分、父子块、元数据增强</h2><p>切分是唯一”一次改动影响全库”的环节，也最容易被跳过。块太大，一块里混进多个主题，向量被平均成一个模糊的中心，检索精度下降；块太小，句子被拆成没有主语的碎片，模型拿到也读不懂。经验起点是 300<del>800 字符、10%</del>20% 重叠，再按文档类型调整：技术文档按标题切，合同按条款切，工单按会话切。</p>
+<table>
+<thead>
+<tr>
+<th>策略</th>
+<th>粒度</th>
+<th>优点</th>
+<th>代价</th>
+<th>适用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>固定窗口</td>
+<td>按字符数硬切</td>
+<td>最快、长度可预测</td>
+<td>断句断语义</td>
+<td>日志、流水文本</td>
+</tr>
+<tr>
+<td>递归切分</td>
+<td>按分隔符优先级</td>
+<td>保句子完整</td>
+<td>块长不均</td>
+<td>通用默认</td>
+</tr>
+<tr>
+<td>结构感知</td>
+<td>按标题&#x2F;条款&#x2F;代码块</td>
+<td>语义单元完整</td>
+<td>依赖解析质量</td>
+<td>Markdown、手册</td>
+</tr>
+<tr>
+<td>语义切分</td>
+<td>按相邻句向量突变点</td>
+<td>主题内聚</td>
+<td>索引慢且贵</td>
+<td>长报告、书稿</td>
+</tr>
+<tr>
+<td>父子块</td>
+<td>小块检索、父块喂模型</td>
+<td>精度与上下文兼得</td>
+<td>需维护两层存储</td>
+<td>高质量问答</td>
+</tr>
+</tbody></table>
+<p>父子块是性价比很高的一招：用两三百字符的小块做向量匹配保证定位准，命中后回溯到所属的两千字符父块交给模型，绕开”检索很准但上下文不够”的典型困境。</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># pip install langchain langchain-text-splitters langchain-qdrant</span></span><br><span class="line"><span class="keyword">from</span> langchain_text_splitters <span class="keyword">import</span> RecursiveCharacterTextSplitter</span><br><span class="line"><span class="keyword">from</span> langchain.storage <span class="keyword">import</span> InMemoryStore</span><br><span class="line"><span class="keyword">from</span> langchain.retrievers <span class="keyword">import</span> ParentDocumentRetriever</span><br><span class="line"></span><br><span class="line">parent_splitter = RecursiveCharacterTextSplitter(chunk_size=<span class="number">2000</span>, chunk_overlap=<span class="number">100</span>)</span><br><span class="line">child_splitter = RecursiveCharacterTextSplitter(</span><br><span class="line">    chunk_size=<span class="number">300</span>, chunk_overlap=<span class="number">30</span>,</span><br><span class="line">    separators=[<span class="string">&quot;\n\n&quot;</span>, <span class="string">&quot;\n&quot;</span>, <span class="string">&quot;。&quot;</span>, <span class="string">&quot;，&quot;</span>, <span class="string">&quot;&quot;</span>],   <span class="comment"># 中文标点优先，保证断句完整</span></span><br><span class="line">)</span><br><span class="line"></span><br><span class="line">retriever = ParentDocumentRetriever(</span><br><span class="line">    vectorstore=vs,                 <span class="comment"># 任意 VectorStore，小块向量入这里</span></span><br><span class="line">    docstore=InMemoryStore(),       <span class="comment"># 父块存储；生产换 Redis/Postgres 以便重启恢复</span></span><br><span class="line">    child_splitter=child_splitter,</span><br><span class="line">    parent_splitter=parent_splitter,</span><br><span class="line">)</span><br></pre></td></tr></table></figure>
+
+<p>比换切分算法更有效的是<strong>元数据增强</strong>。索引前给每块补一句定位信息——“这段属于《退款政策》第三章第二节，讲的是到账周期”——把它拼在正文前再向量化，专门治孤立块的歧义：块里只写”设置为 30 秒”，补上”在 Nginx 限流配置中，burst 参数”之后才能被检索到。代价是索引阶段每块一次 LLM 调用，语料全量重建成本明显上升，更适合内容稳定、更新不频繁的知识库。</p>
+<hr>
+<h2 id="三、检索质量：混合检索、查询改写、过滤与多路召回"><a href="#三、检索质量：混合检索、查询改写、过滤与多路召回" class="headerlink" title="三、检索质量：混合检索、查询改写、过滤与多路召回"></a>三、检索质量：混合检索、查询改写、过滤与多路召回</h2><p>向量检索擅长同义改写，但对型号、错误码、专有名词、”第三条第 2 款”这类精确串无能为力；BM25 恰好相反，字面命中就高分，换个说法就失手。所以生产标配是双路：BM25 取 Top-20、向量取 Top-20，再用 RRF 融合。RRF 只看名次不看分数，天然绕开两路分数量纲不可比的问题。</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">def</span> <span class="title function_">rrf_fuse</span>(<span class="params">rank_lists, k=<span class="number">60</span>, top_n=<span class="number">20</span></span>):</span><br><span class="line">    <span class="string">&quot;&quot;&quot;rank_lists：多路召回的名次列表（元素为文档 id），score = Σ 1/(k + rank)</span></span><br><span class="line"><span class="string">    常数 k 起平滑作用，防止某一路的第一名过度主导融合结果。&quot;&quot;&quot;</span></span><br><span class="line">    scores = &#123;&#125;</span><br><span class="line">    <span class="keyword">for</span> hits <span class="keyword">in</span> rank_lists:</span><br><span class="line">        <span class="keyword">for</span> rank, doc_id <span class="keyword">in</span> <span class="built_in">enumerate</span>(hits, <span class="number">1</span>):</span><br><span class="line">            scores[doc_id] = scores.get(doc_id, <span class="number">0</span>) + <span class="number">1</span> / (k + rank)</span><br><span class="line">    <span class="keyword">return</span> <span class="built_in">sorted</span>(scores, key=scores.get, reverse=<span class="literal">True</span>)[:top_n]</span><br></pre></td></tr></table></figure>
+
+<p>查询改写是第二层杠杆：Multi-Query 让模型生成三到五个不同表述并行召回；HyDE 先生成一段假设答案，用答案向量去检索；多轮对话必须先做指代消解，把”它怎么配”还原成”Redis 哨兵怎么配”。改写本身要花一次模型调用，因此放在”召回明显不足”的场景上，别默认全程开启。</p>
+<p>过滤条件要特别注意<strong>过滤与召回的交互</strong>：先 ANN 取 Top-K 再按条件筛（post-filter），一旦条件苛刻——比如只看某个租户的一百份文档——筛完可能只剩两三条，等于把 recall 砍半。正确做法是把条件下推到索引层，并在过滤很强时放大候选数与索引检索参数来补偿。</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># pip install qdrant-client</span></span><br><span class="line"><span class="keyword">from</span> qdrant_client <span class="keyword">import</span> models</span><br><span class="line"></span><br><span class="line">hits = client.query_points(</span><br><span class="line">    collection_name=<span class="string">&quot;manual&quot;</span>,</span><br><span class="line">    query=query_vector,</span><br><span class="line">    query_filter=models.Filter(must=[                       <span class="comment"># 条件下推到索引层，先筛再搜</span></span><br><span class="line">        models.FieldCondition(key=<span class="string">&quot;tenant_id&quot;</span>, <span class="keyword">match</span>=models.MatchValue(value=<span class="string">&quot;t_1024&quot;</span>)),</span><br><span class="line">        models.FieldCondition(key=<span class="string">&quot;doc_type&quot;</span>, <span class="keyword">match</span>=models.MatchValue(value=<span class="string">&quot;policy&quot;</span>)),</span><br><span class="line">    ]),</span><br><span class="line">    limit=<span class="number">40</span>,          <span class="comment"># 过滤强时把候选放大到 40，给重排留余量</span></span><br><span class="line">    search_params=models.SearchParams(hnsw_ef=<span class="number">128</span>),         <span class="comment"># 提高 ef 换召回率</span></span><br><span class="line">).points</span><br></pre></td></tr></table></figure>
+
+<hr>
+<h2 id="四、重排：Cross-Encoder-与-ColBERT-的适用边界"><a href="#四、重排：Cross-Encoder-与-ColBERT-的适用边界" class="headerlink" title="四、重排：Cross-Encoder 与 ColBERT 的适用边界"></a>四、重排：Cross-Encoder 与 ColBERT 的适用边界</h2><p>召回解决”在不在”，重排解决”排第几”。Cross-Encoder（BGE Reranker 系列是代表）把查询与文档拼成一条序列送进模型，能做细粒度词级交互，精度通常明显高于双塔；代价是无法预计算，每条候选都要一次前向，成本随候选数线性增长。ColBERT 用晚交互折中：文档侧每个 token 的向量离线算好，查询时只做 MaxSim 求和，索引一次、查询很快，但索引体积是单向量方案的十几倍。</p>
+<table>
+<thead>
+<tr>
+<th>方案</th>
+<th>交互方式</th>
+<th>单次延迟（40 条候选）</th>
+<th>索引膨胀</th>
+<th>适用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>双塔向量</td>
+<td>无交互，余弦相似</td>
+<td>无额外开销</td>
+<td>1 倍</td>
+<td>初筛，千万级</td>
+</tr>
+<tr>
+<td>Cross-Encoder</td>
+<td>全交互</td>
+<td>GPU 30~80ms，CPU 数百 ms</td>
+<td>无</td>
+<td>中小候选精排，默认首选</td>
+</tr>
+<tr>
+<td>ColBERT 晚交互</td>
+<td>token 级 MaxSim</td>
+<td>GPU 10~30ms</td>
+<td>10 倍以上</td>
+<td>大规模、库稳定、存储充足</td>
+</tr>
+</tbody></table>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># pip install sentence-transformers</span></span><br><span class="line"><span class="keyword">from</span> sentence_transformers <span class="keyword">import</span> CrossEncoder</span><br><span class="line"></span><br><span class="line"><span class="comment"># 首次加载会下载权重，约数百 MB</span></span><br><span class="line">reranker = CrossEncoder(<span class="string">&quot;BAAI/bge-reranker-base&quot;</span>, max_length=<span class="number">512</span>)</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">rerank</span>(<span class="params">query: <span class="built_in">str</span>, candidates: <span class="built_in">list</span>, top_n: <span class="built_in">int</span> = <span class="number">4</span></span>) -&gt; <span class="built_in">list</span>:</span><br><span class="line">    <span class="string">&quot;&quot;&quot;对 30~50 条候选精排取前 top_n；候选过百后收益递减、延迟线性上涨。&quot;&quot;&quot;</span></span><br><span class="line">    pairs = [(query, d.page_content) <span class="keyword">for</span> d <span class="keyword">in</span> candidates]</span><br><span class="line">    scores = reranker.predict(pairs, batch_size=<span class="number">16</span>)          <span class="comment"># 批量前向，别逐条调用</span></span><br><span class="line">    ranked = <span class="built_in">sorted</span>(<span class="built_in">zip</span>(candidates, scores), key=<span class="keyword">lambda</span> x: x[<span class="number">1</span>], reverse=<span class="literal">True</span>)</span><br><span class="line">    <span class="keyword">return</span> [d <span class="keyword">for</span> d, _ <span class="keyword">in</span> ranked[:top_n]]</span><br></pre></td></tr></table></figure>
+
+<p>延迟预算要按端到端倒推。用户能接受的首字时间大致两秒，那么重排最多分到一百毫秒：候选控制在 30~50，模型用 base 级而不是 large 级，跑在 GPU 上。<strong>在 CPU 上做在线重排是常见的性能事故</strong>——单条几百毫秒乘以四十条，首字时间直接翻倍。真正的高精度需求更适合放到离线或夜间任务里。</p>
+<hr>
+<h2 id="五、生成约束：上下文去噪、引用与拒答"><a href="#五、生成约束：上下文去噪、引用与拒答" class="headerlink" title="五、生成约束：上下文去噪、引用与拒答"></a>五、生成约束：上下文去噪、引用与拒答</h2><p>检索对了，生成仍会失败，原因通常只有三件事：上下文太长把关键句挤到中间、没有引用要求导致答案无法核对、没有拒答出口导致模型硬答。去噪按三步做：先按重排分数设相对阈值（低于最高分一定比例的块直接丢弃），再按 Token 预算从低分到高分截断，最后把最相关的块放在首尾两个位置——中间位置的注意力权重最低，别把答案藏在那里。</p>
+<p>拼装时给每块打编号，Prompt 里要求答案标注来源编号，前端据此渲染脚注。<strong>引用不是装饰，它是让用户能验证、也让 faithfulness 可以计算的必要条件</strong>：答案里的每个论断都能映射回某个块，才能自动判断它有没有依据。</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">SYSTEM = <span class="string">&quot;&quot;&quot;你是文档问答助手，严格遵守以下规则：</span></span><br><span class="line"><span class="string">1. 只用 &lt;资料&gt; 中的内容回答，每条结论后用 [编号] 标注来源；</span></span><br><span class="line"><span class="string">2. 资料不足以回答时，直接输出「资料中未提及」，禁止推测或补充常识；</span></span><br><span class="line"><span class="string">3. 资料之间冲突时，列出冲突并分别标注来源编号，不要擅自裁决。&quot;&quot;&quot;</span></span><br></pre></td></tr></table></figure>
+
+<p>拒答能力必须单独评测：一类是”库里没有”的问题，考的是拒答率；一类是”库里有但问法刁钻”的问题，考的是误拒率。只看前者，模型会变得过度保守、什么都不敢答；只看后者，它会变得爱编。两个子集必须同时看，才谈得上校准。</p>
+<p>窗口管理上，system 约束永远不能被截断：按 Token 预算裁剪时从最低分的上下文块开始删，而不是让整个消息列表超窗被服务端静默截掉首部。用 <code>tiktoken</code> 之类的分词器先算准 token 数，并给输出预留 <code>max_tokens</code> 的空间。</p>
+<hr>
+<h2 id="六、指标体系：Recall-K、MRR、nDCG-与忠实度"><a href="#六、指标体系：Recall-K、MRR、nDCG-与忠实度" class="headerlink" title="六、指标体系：Recall@K、MRR、nDCG 与忠实度"></a>六、指标体系：Recall@K、MRR、nDCG 与忠实度</h2><p>指标要按层选，别指望一个数字概括整条链。</p>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th>层级</th>
+<th>口径</th>
+<th>经验参考</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Recall@K</td>
+<td>召回</td>
+<td>期望文档是否出现在前 K 条</td>
+<td>K&#x3D;20 时应高于 0.9，低于就该查数据管道</td>
+</tr>
+<tr>
+<td>MRR</td>
+<td>排序</td>
+<td>首个正确结果名次的倒数均值</td>
+<td>重点看”首个正确结果掉出前三”的比例</td>
+</tr>
+<tr>
+<td>nDCG@K</td>
+<td>排序</td>
+<td>按名次折损后归一化，支持多级相关</td>
+<td>有”部分相关”标注时比 MRR 更细</td>
+</tr>
+<tr>
+<td>faithfulness</td>
+<td>生成</td>
+<td>答案的每个论断能否被上下文支撑</td>
+<td>上线门槛 0.8 以上并人工抽检</td>
+</tr>
+<tr>
+<td>answer relevancy</td>
+<td>生成</td>
+<td>答案是否切题（反推问题后算相似）</td>
+<td>必须与拒答率一起看</td>
+</tr>
+</tbody></table>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> math</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">ndcg_at_k</span>(<span class="params">ranked_ids, rel_ids, k=<span class="number">10</span></span>):</span><br><span class="line">    <span class="string">&quot;&quot;&quot;ranked_ids：检索返回的 id 有序列表；rel_ids：标注为相关的 id 集合</span></span><br><span class="line"><span class="string">    nDCG 把名次折损算进来：第 i 名命中只贡献 1/log2(i+1) 的价值。&quot;&quot;&quot;</span></span><br><span class="line">    dcg = <span class="built_in">sum</span>(<span class="number">1</span> / math.log2(i + <span class="number">2</span>)</span><br><span class="line">              <span class="keyword">for</span> i, doc_id <span class="keyword">in</span> <span class="built_in">enumerate</span>(ranked_ids[:k]) <span class="keyword">if</span> doc_id <span class="keyword">in</span> rel_ids)</span><br><span class="line">    idcg = <span class="built_in">sum</span>(<span class="number">1</span> / math.log2(i + <span class="number">2</span>) <span class="keyword">for</span> i <span class="keyword">in</span> <span class="built_in">range</span>(<span class="built_in">min</span>(<span class="built_in">len</span>(rel_ids), k)))</span><br><span class="line">    <span class="keyword">return</span> dcg / idcg <span class="keyword">if</span> idcg <span class="keyword">else</span> <span class="number">0.0</span></span><br></pre></td></tr></table></figure>
+
+<p>生成侧用 RAGAS 按版本跑。它把 faithfulness 拆成”从答案抽取论断、逐条回查上下文”两步，本质仍是一次 LLM 裁判调用，所以<strong>同一份数据在不同裁判模型下的分数不可比</strong>，只适合同裁判纵向比较。</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># pip install ragas datasets</span></span><br><span class="line"><span class="keyword">from</span> datasets <span class="keyword">import</span> Dataset</span><br><span class="line"><span class="keyword">from</span> ragas <span class="keyword">import</span> evaluate</span><br><span class="line"><span class="keyword">from</span> ragas.metrics <span class="keyword">import</span> faithfulness, answer_relevancy, context_precision</span><br><span class="line"></span><br><span class="line">ds = Dataset.from_list([&#123;</span><br><span class="line">    <span class="string">&quot;question&quot;</span>: <span class="string">&quot;如何恢复出厂设置？&quot;</span>,</span><br><span class="line">    <span class="string">&quot;answer&quot;</span>: <span class="string">&quot;长按复位键 10 秒，指示灯闪三次即完成。&quot;</span>,</span><br><span class="line">    <span class="string">&quot;contexts&quot;</span>: [<span class="string">&quot;长按复位键 10 秒，指示灯闪三次表示恢复出厂设置成功。&quot;</span>],</span><br><span class="line">    <span class="string">&quot;ground_truth&quot;</span>: <span class="string">&quot;长按复位键 10 秒。&quot;</span>,</span><br><span class="line">&#125;])</span><br><span class="line">result = evaluate(ds, metrics=[faithfulness, answer_relevancy, context_precision])</span><br><span class="line"><span class="built_in">print</span>(result)   <span class="comment"># 提示：RAGAS 升级后部分指标已改名，升级时先对齐指标名再比分数</span></span><br></pre></td></tr></table></figure>
+
+<hr>
+<h2 id="七、评估集与自动化：黄金集、LLM-as-judge-的偏差、回归门禁"><a href="#七、评估集与自动化：黄金集、LLM-as-judge-的偏差、回归门禁" class="headerlink" title="七、评估集与自动化：黄金集、LLM-as-judge 的偏差、回归门禁"></a>七、评估集与自动化：黄金集、LLM-as-judge 的偏差、回归门禁</h2><p>黄金集的构造顺序有讲究：先从线上日志里采样真实问题（真实分布远比人造问题有代表性），再按类型分层——事实型、多跳、比较型、长尾术语、无答案、口语指代，每类至少十条；每条标注一到三个相关文档 id，允许标”无相关文档”；再由第二人抽检两成，一致率低于 0.8 就回去改标注规范。起步 50~100 条足以跑通闭环，之后每修一个线上问题就往里补一条。</p>
+<p>LLM-as-judge 便宜好用，但有三类系统性偏差，不校准就会自我欺骗。</p>
+<table>
+<thead>
+<tr>
+<th>偏差</th>
+<th>表现</th>
+<th>缓解手段</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>位置偏好</td>
+<td>成对比较时偏爱排在前面的答案</td>
+<td>交换顺序各评一次，结论不一致记为平局</td>
+</tr>
+<tr>
+<td>长度偏好</td>
+<td>更长、更详细的答案得分更高</td>
+<td>rubric 明确”简洁不减分”，或按长度归一</td>
+</tr>
+<tr>
+<td>自我偏好</td>
+<td>偏爱同族模型的输出</td>
+<td>裁判换更强或不同族的模型，并用人工标注校准</td>
+</tr>
+<tr>
+<td>量表漂移</td>
+<td>同一 rubric 隔周给出不同分数</td>
+<td>固定裁判模型版本与 temperature&#x3D;0，定期用金标样本重校</td>
+</tr>
+</tbody></table>
+<p>把这些跑进流水线，就成了回归门禁：每次改切分、改 Prompt、换模型都跑一遍评测集，指标相对基线回退超过容差就阻断合并。这一步的价值不在于门槛严格，而在于<strong>让”这次改动到底有没有变好”从争论变成数字</strong>。</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># eval_gate.py：本地与 CI 共用的门禁脚本</span></span><br><span class="line">BASELINE = &#123;<span class="string">&quot;recall@20&quot;</span>: <span class="number">0.92</span>, <span class="string">&quot;ndcg@10&quot;</span>: <span class="number">0.71</span>, <span class="string">&quot;faithfulness&quot;</span>: <span class="number">0.84</span>&#125;</span><br><span class="line">TOLERANCE = <span class="number">0.02</span>      <span class="comment"># 允许 2 个百分点的正常波动，超出视为回退</span></span><br><span class="line"></span><br><span class="line">report = run_eval()   <span class="comment"># 返回与 BASELINE 同结构的指标字典</span></span><br><span class="line">regressed = [<span class="string">f&quot;<span class="subst">&#123;k&#125;</span> <span class="subst">&#123;report[k]:<span class="number">.3</span>f&#125;</span> &lt; <span class="subst">&#123;BASELINE[k] - TOLERANCE:<span class="number">.3</span>f&#125;</span>&quot;</span></span><br><span class="line">             <span class="keyword">for</span> k <span class="keyword">in</span> BASELINE <span class="keyword">if</span> report.get(k, <span class="number">0</span>) &lt; BASELINE[k] - TOLERANCE]</span><br><span class="line"><span class="keyword">if</span> regressed:</span><br><span class="line">    <span class="keyword">raise</span> SystemExit(<span class="string">&quot;指标回退，禁止合并：&quot;</span> + <span class="string">&quot;；&quot;</span>.join(regressed))</span><br></pre></td></tr></table></figure>
+
+<hr>
+<h2 id="八、一次真实调优的排查顺序与常见误区"><a href="#八、一次真实调优的排查顺序与常见误区" class="headerlink" title="八、一次真实调优的排查顺序与常见误区"></a>八、一次真实调优的排查顺序与常见误区</h2><p>线上症状：客服知识库问答里，”退款到账时间”类问题回答”资料中未提及”的比例从 8% 涨到 27%。排查按从便宜到贵的顺序走，每一步只回答一个问题。</p>
+<ol>
+<li><strong>文档在不在库里</strong>：抽五条问题，直接按关键词搜源文件。不在，就是增量索引没跑到，或解析失败（PDF 表格丢失是最常见的一种）。</li>
+<li><strong>在库里能否被召回</strong>：绕过重排，看 Top-20 原始候选里有没有它。没有，就查切分粒度与查询改写，用户问”钱什么时候退回来”，文档写”退款到账周期”，这中间隔着一次改写。</li>
+<li><strong>召回了能否排进前四</strong>：看重排前后的名次变化。名次在第十五名徘徊，说明候选里挤满了”退款”相关却不回答时间问题的块，要么换更强的重排模型，要么在块里补上标题路径。</li>
+<li><strong>进了上下文能否被读懂</strong>：打印拼装后的完整 Prompt，看块顺序是否把关键句夹在中间，看 Token 预算是否把含答案的块截掉了。</li>
+<li><strong>上下文对了还答错</strong>：这时才动 Prompt 与生成模型，并且必须先在评测集上确认没有引入别的回退。</li>
+</ol>
+<p>这次的根因落在第二步：退款政策改版后，条款被拆成大量短条目，固定 300 字符的切分把”到账时间”和”退款条件”切进了不同块，答案与问题分家。把该文档改成按条款结构切分后，拒答率回到 9%，Recall@20 从 0.78 升到 0.93。</p>
+<table>
+<thead>
+<tr>
+<th>常见误区</th>
+<th>为什么错</th>
+<th>正确做法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>效果不好就换更大的模型</td>
+<td>检索错的模型再大也答不对</td>
+<td>先看 Recall@20，再看生成侧指标</td>
+</tr>
+<tr>
+<td>拿调参时看过的样本当评测集</td>
+<td>早就被肉眼过拟合了</td>
+<td>留出 holdout，并定期补新样本</td>
+</tr>
+<tr>
+<td>只报平均分</td>
+<td>平均值掩盖长尾类目整体崩掉</td>
+<td>按问题类型分组看指标</td>
+</tr>
+<tr>
+<td>chunk 越大上下文越全</td>
+<td>稀释相关性、抬高成本</td>
+<td>小块召回、父块投喂</td>
+</tr>
+<tr>
+<td>认为引用率高就是忠实</td>
+<td>标了来源也可能标错来源</td>
+<td>用 faithfulness 逐句核对支撑关系</td>
+</tr>
+<tr>
+<td>固定 Top-K&#x3D;3</td>
+<td>不同问题需要的证据深度不同</td>
+<td>按分数阈值动态截断</td>
+</tr>
+<tr>
+<td>改动不留版本记录</td>
+<td>回退时不知道退到哪一版</td>
+<td>Prompt、切分参数、模型版本一并记录</td>
+</tr>
+<tr>
+<td>只评”可答”问题</td>
+<td>拒答能力完全没被覆盖</td>
+<td>单独建无答案子集，盯拒答率与误拒率</td>
+</tr>
+</tbody></table>
+<hr>
+<h2 id="生产实践清单"><a href="#生产实践清单" class="headerlink" title="生产实践清单"></a>生产实践清单</h2><ul>
+<li><input disabled="" type="checkbox"> 每条问题标注期望文档 id，召回与生成分开建指标</li>
+<li><input disabled="" type="checkbox"> 常驻 Recall@20 &#x2F; Recall@4 两个口径，定位是召回还是排序的问题</li>
+<li><input disabled="" type="checkbox"> 轮换块走父子结构，父块落外部存储，别只放内存</li>
+<li><input disabled="" type="checkbox"> 每块挂 source &#x2F; section &#x2F; tenant 元数据，支持引用与过滤</li>
+<li><input disabled="" type="checkbox"> BM25 与向量双路召回，用 RRF 融合而不是拼分数</li>
+<li><input disabled="" type="checkbox"> 过滤条件下推到索引层，弱过滤不要靠筛 Top-K 结果</li>
+<li><input disabled="" type="checkbox"> 候选 30~50 条再做重排，重排模型跑在 GPU 上</li>
+<li><input disabled="" type="checkbox"> rerank 后按相对分数阈值去噪，低分块不进上下文</li>
+<li><input disabled="" type="checkbox"> 答案强制标注来源编号，前端可点击回溯</li>
+<li><input disabled="" type="checkbox"> 拒答有明确出口措辞，无答案子集单独评测</li>
+<li><input disabled="" type="checkbox"> Token 预算先算后拼，system 约束永不被截断</li>
+<li><input disabled="" type="checkbox"> 评测集 50 条起步、按类型分层、双人抽检一致率</li>
+<li><input disabled="" type="checkbox"> 裁判模型与 temperature 固定，偏差项做交换与校准</li>
+<li><input disabled="" type="checkbox"> 评测脚本进 CI，回退超容差阻断合并</li>
+<li><input disabled="" type="checkbox"> Prompt &#x2F; 切分参数 &#x2F; embedding 版本三件套同版本记录</li>
+</ul>
+<hr>
+<h2 id="扩展阅读"><a href="#扩展阅读" class="headerlink" title="扩展阅读"></a>扩展阅读</h2><ul>
+<li>RAGAS 官方文档：faithfulness、answer relevancy 等指标的口径与实现</li>
+<li><em>Lost in the Middle: How Language Models Use Long Contexts</em>（上下文位置效应）</li>
+<li>Anthropic 的 Contextual Retrieval 工程文章（块的上下文增强）</li>
+<li>BGE Reranker &#x2F; ColBERTv2 模型卡与论文（重排与晚交互）</li>
+<li><em>Precise Zero-Shot Dense Retrieval without Relevance Labels</em>（HyDE）</li>
+<li>Qdrant &#x2F; pgvector 文档中过滤与 HNSW 参数调优章节（recall 与 ef 的权衡）</li>
+</ul>
+<hr>
+<h2 id="本章小结"><a href="#本章小结" class="headerlink" title="本章小结"></a>本章小结</h2><table>
+<thead>
+<tr>
+<th>要点</th>
+<th>结论</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>评估目的</td>
+<td>把”效果不好”拆成召回、排序、拼装、生成四段具体故障</td>
+</tr>
+<tr>
+<td>切分</td>
+<td>300~800 字符起步；父子块兼顾定位与上下文；元数据增强治孤立块</td>
+</tr>
+<tr>
+<td>检索</td>
+<td>BM25 + 向量双路 RRF 融合；查询改写救模糊问法</td>
+</tr>
+<tr>
+<td>过滤</td>
+<td>条件下推到索引层，强过滤要放大候选与 ef</td>
+</tr>
+<tr>
+<td>重排</td>
+<td>Cross-Encoder 精排小候选；ColBERT 适合大库、存储换延迟</td>
+</tr>
+<tr>
+<td>生成</td>
+<td>去噪、编号引用、明确拒答出口、Token 预算防截断</td>
+</tr>
+<tr>
+<td>指标</td>
+<td>检索看 Recall@K &#x2F; MRR &#x2F; nDCG，生成看 faithfulness &#x2F; relevancy</td>
+</tr>
+<tr>
+<td>自动化</td>
+<td>分层黄金集 + 固定裁判 + CI 门禁，盯回退而不是盯绝对值</td>
+</tr>
+<tr>
+<td>排查</td>
+<td>库里有没有 → 能否召回 → 能否排前 → 能否读懂 → 才怪模型</td>
+</tr>
+</tbody></table>
+<hr>
+<p>本章把 RAG 从”能跑”推到”可衡量”。链路的搭建细节见 <a href="/ai-engineering/04-rag-vector-retrieval-practice/">第五章：RAG 与向量检索实战</a>，上线后的网关、限流与成本治理见 <a href="/ai-engineering/10-ai-gateway-guide/">第十一章：AI 网关</a>，下一章 <a href="/ai-engineering/12-prompt-engineering-structured-output/">第十三章：Prompt 工程与结构化输出</a> 处理生成侧的稳定返回问题。</p>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/%E6%9C%BA%E5%99%A8%E5%AD%A6%E4%B9%A0/" rel="tag"># 机器学习</a>
+              <a href="/tags/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD/" rel="tag"># 人工智能</a>
+              <a href="/tags/RAG/" rel="tag"># RAG</a>
+              <a href="/tags/%E5%90%91%E9%87%8F%E6%95%B0%E6%8D%AE%E5%BA%93/" rel="tag"># 向量数据库</a>
+              <a href="/tags/%E6%90%9C%E7%B4%A2%E5%BC%95%E6%93%8E/" rel="tag"># 搜索引擎</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/architecture/plugin-architecture-guide/" rel="prev" title="插件化架构设计实战">
+                  <i class="fa fa-angle-left"></i> 插件化架构设计实战
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/ai-engineering/12-prompt-engineering-structured-output/" rel="next" title="第十三章：Prompt 工程与结构化输出：让模型稳定返回可用数据">
+                  第十三章：Prompt 工程与结构化输出：让模型稳定返回可用数据 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">my</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+    <span title="站点总字数">4.2m</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+    <span title="站点阅读时长">62:55</span>
+  </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+</body>
+</html>

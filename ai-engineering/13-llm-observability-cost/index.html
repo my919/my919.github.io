@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"my919.github.io","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="第十四章：LLM 应用可观测性与成本治理：Token、延迟与预算 传统服务的监控三板斧——QPS、错误率、耗时——搬到 LLM 应用上会立刻失灵：一次用户请求内部走了三次模型调用和两次工具调用，耗时从 300 毫秒涨到 12 秒；账单从每月几百块涨到几万块；而错误率指标依然一片绿。本章把 LLM 应用的可观测性拆成三层，给出可以直接照抄的指标定义、OpenTelemetry 埋点、成本模型与预算闸">
+<meta property="og:type" content="article">
+<meta property="og:title" content="第十四章：LLM 应用可观测性与成本治理：Token、延迟与预算">
+<meta property="og:url" content="https://my919.github.io/ai-engineering/13-llm-observability-cost/index.html">
+<meta property="og:site_name" content="my">
+<meta property="og:description" content="第十四章：LLM 应用可观测性与成本治理：Token、延迟与预算 传统服务的监控三板斧——QPS、错误率、耗时——搬到 LLM 应用上会立刻失灵：一次用户请求内部走了三次模型调用和两次工具调用，耗时从 300 毫秒涨到 12 秒；账单从每月几百块涨到几万块；而错误率指标依然一片绿。本章把 LLM 应用的可观测性拆成三层，给出可以直接照抄的指标定义、OpenTelemetry 埋点、成本模型与预算闸">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-11-28T01:30:00.000Z">
+<meta property="article:modified_time" content="2026-11-28T04:51:08.253Z">
+<meta property="article:author" content="my">
+<meta property="article:tag" content="FinOps">
+<meta property="article:tag" content="LLM">
+<meta property="article:tag" content="云原生">
+<meta property="article:tag" content="人工智能">
+<meta property="article:tag" content="可观测性">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://my919.github.io/ai-engineering/13-llm-observability-cost/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://my919.github.io/ai-engineering/13-llm-observability-cost/","path":"ai-engineering/13-llm-observability-cost/","title":"第十四章：LLM 应用可观测性与成本治理：Token、延迟与预算"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>第十四章：LLM 应用可观测性与成本治理：Token、延迟与预算 | my</title>
+  
+
+
+
+
+
+
+
+
+  
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hexo-generator-searchdb/1.5.0/search.js" integrity="sha256-xFC6PJ82SL9b3WkGjFavNiA9gm5z6UBxWPiu4CYjptg=" crossorigin="anonymous" defer></script>
+<script src="/js/third-party/search/local-search.js" defer></script>
+
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+
+
+
+  
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><script class="next-config" data-name="mathjax" type="application/json">{"enable":true,"tags":"ams","display_overflow":"scroll","js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-mml-chtml.js","integrity":"sha256-ihPtDDm7pTmSF9ViEsItlvsrBTsNkz0MOXMchzOwCQw="}}</script>
+<script src="/js/third-party/math/mathjax.js" defer></script>
+
+
+<style>
+.links-of-author-item a[href*="gitee.com"] i {
+  display: inline-block;
+  width: 1.25em;
+  height: 1.25em;
+  background: #C71D23;
+  border-radius: 3px;
+  position: relative;
+  vertical-align: middle;
+  line-height: 1.25em;
+  text-align: center;
+  font-size: 0.75em;
+  color: #fff;
+  font-weight: bold;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.links-of-author-item a[href*="gitee.com"] i::before {
+  content: "G";
+}
+.links-of-author-item a[href*="gitee.com"] i > * {
+  display: none;
+}
+</style>
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+<style>mjx-container[jax="SVG"] {
+  direction: ltr;
+}
+
+mjx-container[jax="SVG"] > svg {
+  overflow: visible;
+}
+
+mjx-container[jax="SVG"][display="true"] {
+  display: block;
+  text-align: center;
+  margin: 1em 0;
+}
+
+mjx-container[jax="SVG"][justify="left"] {
+  text-align: left;
+}
+
+mjx-container[jax="SVG"][justify="right"] {
+  text-align: right;
+}
+
+g[data-mml-node="merror"] > g {
+  fill: red;
+  stroke: red;
+}
+
+g[data-mml-node="merror"] > rect[data-background] {
+  fill: yellow;
+  stroke: none;
+}
+
+g[data-mml-node="mtable"] > line[data-line] {
+  stroke-width: 70px;
+  fill: none;
+}
+
+g[data-mml-node="mtable"] > rect[data-frame] {
+  stroke-width: 70px;
+  fill: none;
+}
+
+g[data-mml-node="mtable"] > .mjx-dashed {
+  stroke-dasharray: 140;
+}
+
+g[data-mml-node="mtable"] > .mjx-dotted {
+  stroke-linecap: round;
+  stroke-dasharray: 0,140;
+}
+
+g[data-mml-node="mtable"] > svg {
+  overflow: visible;
+}
+
+[jax="SVG"] mjx-tool {
+  display: inline-block;
+  position: relative;
+  width: 0;
+  height: 0;
+}
+
+[jax="SVG"] mjx-tool > mjx-tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+mjx-tool > mjx-tip {
+  display: inline-block;
+  padding: .2em;
+  border: 1px solid #888;
+  font-size: 70%;
+  background-color: #F8F8F8;
+  color: black;
+  box-shadow: 2px 2px 5px #AAAAAA;
+}
+
+g[data-mml-node="maction"][data-toggle] {
+  cursor: pointer;
+}
+
+mjx-status {
+  display: block;
+  position: fixed;
+  left: 1em;
+  bottom: 1em;
+  min-width: 25%;
+  padding: .2em .4em;
+  border: 1px solid #888;
+  font-size: 90%;
+  background-color: #F8F8F8;
+  color: black;
+}
+
+foreignObject[data-mjx-xml] {
+  font-family: initial;
+  line-height: normal;
+  overflow: visible;
+}
+
+.MathJax path {
+  stroke-width: 3;
+}
+
+mjx-container[display="true"] {
+  overflow: auto hidden;
+}
+
+mjx-container[display="true"] + br {
+  display: none;
+}
+</style></head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">my</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索引擎" role="button">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>标签</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>分类</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>归档</a></li><li class="menu-item menu-item-project"><a href="/project/" rel="section"><i class="fa fa-briefcase fa-fw"></i>项目</a></li><li class="menu-item menu-item-service"><a href="/service/" rel="section"><i class="fa fa-server fa-fw"></i>服务</a></li><li class="menu-item menu-item-springboot"><a href="/springboot/" rel="section"><i class="fa fa-leaf fa-fw"></i>SpringBoot</a></li><li class="menu-item menu-item-springcloudalibaba"><a href="/springcloudalibaba/" rel="section"><i class="fa fa-cloud fa-fw"></i>SpringCloudAlibaba</a></li><li class="menu-item menu-item-database"><a href="/database/" rel="section"><i class="fa fa-database fa-fw"></i>数据库</a></li><li class="menu-item menu-item-distributed"><a href="/distributed/" rel="section"><i class="fa fa-project-diagram fa-fw"></i>分布式</a></li><li class="menu-item menu-item-python"><a href="/python/" rel="section"><i class="fab fa-python fa-fw"></i>Python</a></li><li class="menu-item menu-item-java"><a href="/java/" rel="section"><i class="fab fa-java fa-fw"></i>Java</a></li><li class="menu-item menu-item-linux"><a href="/linux/" rel="section"><i class="fab fa-linux fa-fw"></i>Linux</a></li><li class="menu-item menu-item-redis"><a href="/redis/" rel="section"><i class="fa fa-bolt fa-fw"></i>Redis 缓存</a></li><li class="menu-item menu-item-golang"><a href="/golang/" rel="section"><i class="fa fa-code fa-fw"></i>Go 语言</a></li><li class="menu-item menu-item-jvm"><a href="/jvm/" rel="section"><i class="fa fa-coffee fa-fw"></i>JVM</a></li><li class="menu-item menu-item-c"><a href="/c/" rel="section"><i class="fa fa-file-code fa-fw"></i>C 语言</a></li><li class="menu-item menu-item-rust"><a href="/rust/" rel="section"><i class="fa fa-cog fa-fw"></i>Rust 语言</a></li><li class="menu-item menu-item-nodejs"><a href="/nodejs/" rel="section"><i class="fab fa-node-js fa-fw"></i>Node.js 全栈</a></li><li class="menu-item menu-item-algorithm"><a href="/algorithm/" rel="section"><i class="fa fa-code-branch fa-fw"></i>数据结构与算法</a></li><li class="menu-item menu-item-linear-algebra"><a href="/linear-algebra/" rel="section"><i class="fa fa-square-root-alt fa-fw"></i>MIT 线性代数</a></li><li class="menu-item menu-item-advanced-math"><a href="/advanced-math/" rel="section"><i class="fa fa-calculator fa-fw"></i>高等数学</a></li><li class="menu-item menu-item-concurrency"><a href="/concurrency/" rel="section"><i class="fa fa-random fa-fw"></i>并发编程</a></li><li class="menu-item menu-item-network"><a href="/network/" rel="section"><i class="fa fa-network-wired fa-fw"></i>计算机网络</a></li><li class="menu-item menu-item-realtime"><a href="/realtime/" rel="section"><i class="fa fa-broadcast-tower fa-fw"></i>实时通信</a></li><li class="menu-item menu-item-api"><a href="/api/" rel="section"><i class="fa fa-code fa-fw"></i>API 与接口</a></li><li class="menu-item menu-item-netty"><a href="/netty/" rel="section"><i class="fa fa-plug fa-fw"></i>Netty</a></li><li class="menu-item menu-item-mq"><a href="/mq/" rel="section"><i class="fa fa-exchange fa-fw"></i>消息队列</a></li><li class="menu-item menu-item-mysql"><a href="/mysql/" rel="section"><i class="fa fa-database fa-fw"></i>MySQL 深入</a></li><li class="menu-item menu-item-dal"><a href="/dal/" rel="section"><i class="fa fa-layer-group fa-fw"></i>数据访问层</a></li><li class="menu-item menu-item-search"><a href="/search/" rel="section"><i class="fa fa-search fa-fw"></i>搜索引擎</a></li><li class="menu-item menu-item-datascience"><a href="/datascience/" rel="section"><i class="fa fa-chart-bar fa-fw"></i>数据工程</a></li><li class="menu-item menu-item-design"><a href="/design/" rel="section"><i class="fa fa-cubes fa-fw"></i>设计模式</a></li><li class="menu-item menu-item-architecture"><a href="/architecture/" rel="section"><i class="fa fa-drafting-compass fa-fw"></i>系统架构</a></li><li class="menu-item menu-item-blockchain"><a href="/blockchain/" rel="section"><i class="fa fa-link fa-fw"></i>区块链</a></li><li class="menu-item menu-item-codereview"><a href="/codereview/" rel="section"><i class="fa fa-search fa-fw"></i>工程规范与代码质量</a></li><li class="menu-item menu-item-test"><a href="/test/" rel="section"><i class="fa fa-vial fa-fw"></i>自动化测试</a></li><li class="menu-item menu-item-docker"><a href="/docker/" rel="section"><i class="fab fa-docker fa-fw"></i>Docker 容器化</a></li><li class="menu-item menu-item-kubernetes"><a href="/kubernetes/" rel="section"><i class="fa fa-dharmachakra fa-fw"></i>云原生与 Kubernetes</a></li><li class="menu-item menu-item-devops"><a href="/devops/" rel="section"><i class="fa fa-infinity fa-fw"></i>DevOps 与平台工程</a></li><li class="menu-item menu-item-nginx"><a href="/nginx/" rel="section"><i class="fa fa-balance-scale fa-fw"></i>Nginx</a></li><li class="menu-item menu-item-observability"><a href="/observability/" rel="section"><i class="fa fa-chart-line fa-fw"></i>可观测与稳定性</a></li><li class="menu-item menu-item-performance"><a href="/performance/" rel="section"><i class="fa fa-tachometer-alt fa-fw"></i>性能优化</a></li><li class="menu-item menu-item-security"><a href="/security/" rel="section"><i class="fa fa-shield-alt fa-fw"></i>安全</a></li><li class="menu-item menu-item-tool"><a href="/tool/" rel="section"><i class="fa fa-tools fa-fw"></i>工具与效率</a></li><li class="menu-item menu-item-frontend"><a href="/frontend/" rel="section"><i class="fa fa-desktop fa-fw"></i>前端与移动端</a></li><li class="menu-item menu-item-vue"><a href="/vue/" rel="section"><i class="fab fa-vuejs fa-fw"></i>Vue</a></li><li class="menu-item menu-item-ai"><a href="/ai/" rel="section"><i class="fa fa-robot fa-fw"></i>人工智能</a></li><li class="menu-item menu-item-ai-engineering"><a href="/ai-engineering/" rel="section"><i class="fa fa-brain fa-fw"></i>AI 工程化</a></li><li class="menu-item menu-item-embedded"><a href="/embedded/" rel="section"><i class="fa fa-microchip fa-fw"></i>嵌入式与机器人</a></li><li class="menu-item menu-item-opencv"><a href="/opencv/" rel="section"><i class="fa fa-eye fa-fw"></i>OpenCV</a></li><li class="menu-item menu-item-video"><a href="/video/" rel="section"><i class="fa fa-video fa-fw"></i>音视频</a></li><li class="menu-item menu-item-management"><a href="/management/" rel="section"><i class="fa fa-users fa-fw"></i>职业与管理</a></li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>搜索引擎
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+      <div class="search-header">
+        <span class="search-icon">
+          <i class="fa fa-search"></i>
+        </span>
+        <div class="search-input-container">
+          <input autocomplete="off" autocapitalize="off" maxlength="80"
+                placeholder="搜索..." spellcheck="false"
+                type="search" class="search-input">
+        </div>
+        <span class="popup-btn-close" role="button">
+          <i class="fa fa-times-circle"></i>
+        </span>
+      </div>
+      <div class="search-result-container">
+        <div class="search-result-icon">
+          <i class="fa fa-spinner fa-pulse fa-5x"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-1"><a class="nav-link" href="#%E7%AC%AC%E5%8D%81%E5%9B%9B%E7%AB%A0%EF%BC%9ALLM-%E5%BA%94%E7%94%A8%E5%8F%AF%E8%A7%82%E6%B5%8B%E6%80%A7%E4%B8%8E%E6%88%90%E6%9C%AC%E6%B2%BB%E7%90%86%EF%BC%9AToken%E3%80%81%E5%BB%B6%E8%BF%9F%E4%B8%8E%E9%A2%84%E7%AE%97"><span class="nav-number">1.</span> <span class="nav-text">第十四章：LLM 应用可观测性与成本治理：Token、延迟与预算</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%A6%82%E5%BF%B5%E5%9F%BA%E7%A1%80"><span class="nav-number">1.1.</span> <span class="nav-text">概念基础</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%80%E3%80%81%E5%8F%AF%E8%A7%82%E6%B5%8B%E6%80%A7%E7%9A%84%E4%B8%89%E5%B1%82%E7%BB%93%E6%9E%84"><span class="nav-number">1.2.</span> <span class="nav-text">一、可观测性的三层结构</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#1-1-%E4%B8%89%E5%B1%82%E4%B9%8B%E9%97%B4%E8%A6%81%E8%83%BD%E4%BA%92%E7%9B%B8%E4%B8%8B%E9%92%BB"><span class="nav-number">1.2.1.</span> <span class="nav-text">1.1 三层之间要能互相下钻</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-2-%E4%BB%8E%E2%80%9D%E8%83%BD%E7%9C%8B%E2%80%9D%E5%88%B0%E2%80%9D%E8%83%BD%E5%AE%9A%E4%BD%8D%E2%80%9D"><span class="nav-number">1.2.2.</span> <span class="nav-text">1.2 从”能看”到”能定位”</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BA%8C%E3%80%81%E5%85%B3%E9%94%AE%E6%8C%87%E6%A0%87%E5%AE%9A%E4%B9%89%E4%B8%8E%E8%AE%A1%E7%AE%97"><span class="nav-number">1.3.</span> <span class="nav-text">二、关键指标定义与计算</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%89%E3%80%81%E9%93%BE%E8%B7%AF%E8%BF%BD%E8%B8%AA%EF%BC%9AOpenTelemetry-GenAI-%E8%AF%AD%E4%B9%89%E7%BA%A6%E5%AE%9A"><span class="nav-number">1.4.</span> <span class="nav-text">三、链路追踪：OpenTelemetry GenAI 语义约定</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-span-%E7%9A%84%E5%B1%82%E7%BA%A7%E6%80%8E%E4%B9%88%E5%88%87"><span class="nav-number">1.4.1.</span> <span class="nav-text">3.1 span 的层级怎么切</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-%E5%B1%9E%E6%80%A7%E7%9A%84%E5%9F%BA%E6%95%B0%E7%BA%AA%E5%BE%8B"><span class="nav-number">1.4.2.</span> <span class="nav-text">3.2 属性的基数纪律</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%9B%9B%E3%80%81%E6%97%A5%E5%BF%97%E4%B8%8E%E9%9A%90%E7%A7%81"><span class="nav-number">1.5.</span> <span class="nav-text">四、日志与隐私</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BA%94%E3%80%81%E6%88%90%E6%9C%AC%E6%A8%A1%E5%9E%8B%EF%BC%9A%E4%BB%8E-token-%E5%88%B0%E7%BE%8E%E5%85%83"><span class="nav-number">1.6.</span> <span class="nav-text">五、成本模型：从 token 到美元</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-%E6%9C%80%E5%AE%B9%E6%98%93%E8%A2%AB%E5%BF%BD%E7%95%A5%E7%9A%84%E7%9C%81%E9%92%B1%E9%A1%B9%EF%BC%9A%E8%BE%93%E5%87%BA%E9%95%BF%E5%BA%A6"><span class="nav-number">1.6.1.</span> <span class="nav-text">5.1 最容易被忽略的省钱项：输出长度</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-2-%E7%BC%93%E5%AD%98%E7%9A%84%E5%89%8D%E6%8F%90%E6%98%AF%E5%89%8D%E7%BC%80%E7%A8%B3%E5%AE%9A"><span class="nav-number">1.6.2.</span> <span class="nav-text">5.2 缓存的前提是前缀稳定</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%85%AD%E3%80%81%E9%85%8D%E9%A2%9D%E4%B8%8E%E9%A2%84%E7%AE%97%EF%BC%9A%E6%8A%8A%E6%88%90%E6%9C%AC%E5%85%B3%E8%BF%9B%E7%AC%BC%E5%AD%90"><span class="nav-number">1.7.</span> <span class="nav-text">六、配额与预算：把成本关进笼子</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%83%E3%80%81%E8%B4%A8%E9%87%8F%E7%9B%91%E6%8E%A7%EF%BC%9A%E7%BA%BF%E4%B8%8A%E6%8A%BD%E6%A0%B7%E8%AF%84%E6%B5%8B%E4%B8%8E%E6%BC%82%E7%A7%BB%E5%91%8A%E8%AD%A6"><span class="nav-number">1.8.</span> <span class="nav-text">七、质量监控：线上抽样评测与漂移告警</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%85%AB%E3%80%81%E5%B8%B8%E8%A7%81%E8%AF%AF%E5%8C%BA%E4%B8%8E%E8%90%BD%E5%9C%B0%E6%B8%85%E5%8D%95"><span class="nav-number">1.9.</span> <span class="nav-text">八、常见误区与落地清单</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E7%94%9F%E4%BA%A7%E5%AE%9E%E8%B7%B5%E6%B8%85%E5%8D%95"><span class="nav-number">1.10.</span> <span class="nav-text">生产实践清单</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%9C%AC%E7%AB%A0%E5%B0%8F%E7%BB%93"><span class="nav-number">1.11.</span> <span class="nav-text">本章小结</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%89%A9%E5%B1%95%E9%98%85%E8%AF%BB"><span class="nav-number">1.12.</span> <span class="nav-text">扩展阅读</span></a></li></ol></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">my</p>
+  <div class="site-description" itemprop="description"></div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">471</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">49</span>
+        <span class="site-state-item-name">分类</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">125</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author animated">
+      <span class="links-of-author-item">
+        <a href="https://github.com/my919" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;my919" rel="noopener me" target="_blank"><i class="fab fa-github fa-fw"></i>GitHub</a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="https://gitee.com/my919" title="Gitee → https:&#x2F;&#x2F;gitee.com&#x2F;my919" rel="noopener me" target="_blank"><i class="fab fa-gitee fa-fw"></i>Gitee</a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="mailto:yeal166@163.com" title="E-Mail → mailto:yeal166@163.com" rel="noopener me" target="_blank"><i class="fa fa-envelope fa-fw"></i>E-Mail</a>
+      </span>
+  </div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://my919.github.io/ai-engineering/13-llm-observability-cost/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="my">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="my">
+      <meta itemprop="description" content="">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="第十四章：LLM 应用可观测性与成本治理：Token、延迟与预算 | my">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          第十四章：LLM 应用可观测性与成本治理：Token、延迟与预算
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+      
+
+      <time title="创建时间：2026-11-28 09:30:00 / 修改时间：12:51:08" itemprop="dateCreated datePublished" datetime="2026-11-28T09:30:00+08:00">2026-11-28</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">分类于</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/AI-%E5%B7%A5%E7%A8%8B%E5%8C%96/" itemprop="url" rel="index"><span itemprop="name">AI 工程化</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>9.7k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>9 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><h1 id="第十四章：LLM-应用可观测性与成本治理：Token、延迟与预算"><a href="#第十四章：LLM-应用可观测性与成本治理：Token、延迟与预算" class="headerlink" title="第十四章：LLM 应用可观测性与成本治理：Token、延迟与预算"></a>第十四章：LLM 应用可观测性与成本治理：Token、延迟与预算</h1><blockquote>
+<p>传统服务的监控三板斧——QPS、错误率、耗时——搬到 LLM 应用上会立刻失灵：一次用户请求内部走了三次模型调用和两次工具调用，耗时从 300 毫秒涨到 12 秒；账单从每月几百块涨到几万块；而错误率指标依然一片绿。本章把 LLM 应用的可观测性拆成三层，给出可以直接照抄的指标定义、OpenTelemetry 埋点、成本模型与预算闸门，目标是让”花了多少钱、慢在哪一步、答得好不好”这三个问题都能在十分钟内被回答。</p>
+</blockquote>
+<h2 id="概念基础"><a href="#概念基础" class="headerlink" title="概念基础"></a>概念基础</h2><ol>
+<li><strong>LLM 应用的”错误”是灰度的</strong>：模型返回了 HTTP 200，但内容是幻觉、是空回答、是答非所问。只看状态码的成功率毫无意义，必须引入<strong>业务级成功判定</strong>。</li>
+<li><strong>延迟必须拆开看</strong>：首字延迟（TTFT）决定用户是否觉得”卡住了”，单 token 生成间隔（TPOT）决定长回答是否让人等到放弃，两者优化手段完全不同。</li>
+<li><strong>成本是输入与输出的二元函数</strong>：输出 token 的单价通常是输入的 3-4 倍，一次”话多”的回答比一次长 Prompt 更贵，成本治理要盯住输出侧。</li>
+<li><strong>指标、追踪、日志三者缺一不可</strong>：指标告诉你”出事了”，追踪告诉你”哪一步出的事”，日志告诉你”当时输入了什么”。只有指标没有追踪，等于知道发烧但找不到伤口。</li>
+<li><strong>可观测性要能归因到租户</strong>：不能按租户、按功能、按模型拆开的成本数字，无法用来做任何决策，只会上新闻。</li>
+</ol>
+<hr>
+<h2 id="一、可观测性的三层结构"><a href="#一、可观测性的三层结构" class="headerlink" title="一、可观测性的三层结构"></a>一、可观测性的三层结构</h2><p>LLM 应用的可观测性不能只做基础设施监控，要按”请求链路、模型调用、业务结果”三层递进搭建。下层回答”系统活着吗”，中层回答”模型在干什么”，上层回答”用户满意吗”。</p>
+<table>
+<thead>
+<tr>
+<th>层</th>
+<th>观测对象</th>
+<th>典型数据</th>
+<th>回答的问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>请求链路</td>
+<td>一次用户请求的完整编排</td>
+<td>trace、span 树、各步骤耗时</td>
+<td>这一步为什么慢、卡在哪个工具</td>
+</tr>
+<tr>
+<td>模型调用</td>
+<td>每次 LLM 调用</td>
+<td>模型名、token 数、TTFT、TPOT、finish_reason</td>
+<td>哪个模型贵、哪个模型慢、哪里被截断</td>
+</tr>
+<tr>
+<td>业务结果</td>
+<td>用户最终拿到了什么</td>
+<td>成功率、采纳率、点赞点踩、转人工率</td>
+<td>系统真的解决问题了吗</td>
+</tr>
+</tbody></table>
+<h3 id="1-1-三层之间要能互相下钻"><a href="#1-1-三层之间要能互相下钻" class="headerlink" title="1.1 三层之间要能互相下钻"></a>1.1 三层之间要能互相下钻</h3><p>设计的核心是<strong>共享同一个标识</strong>。建议一次用户请求生成一个 <code>request_id</code>，贯穿三层：</p>
+<ul>
+<li>trace 层用它作为根 span 的 <code>trace_id</code>，任何一次模型调用都能顺着它回溯到原始请求；</li>
+<li>指标层把它写进 exemplar，从 P95 延迟的尖峰直接跳到那条具体的 trace；</li>
+<li>业务层把它写进用户反馈记录，点踩的样本能反查到当次的 Prompt 与模型版本。</li>
+</ul>
+<p>没有这层关联，你会在三个系统之间反复横跳，最后还是靠猜。</p>
+<h3 id="1-2-从”能看”到”能定位”"><a href="#1-2-从”能看”到”能定位”" class="headerlink" title="1.2 从”能看”到”能定位”"></a>1.2 从”能看”到”能定位”</h3><p>很多团队接了 Langfuse 或 LangSmith 就认为可观测性做完了，实际只完成了第一层。判断标准很朴素：<strong>给一个用户投诉的截图，能否在十分钟内回答下面四个问题</strong>——当时用的哪个模型版本、Prompt 模板是第几版、检索召回了哪几条文档、token 花在哪里。四个问题有一个答不上来，说明链路还缺一段。</p>
+<hr>
+<h2 id="二、关键指标定义与计算"><a href="#二、关键指标定义与计算" class="headerlink" title="二、关键指标定义与计算"></a>二、关键指标定义与计算</h2><p>指标定义不统一，跨团队的数字就没法比。下面六个是 LLM 应用的最小指标集，建议在接入时就固化成公共库，不允许各业务自己实现一套。</p>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th>定义</th>
+<th>用途</th>
+<th>常见陷阱</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>TTFT</td>
+<td>请求发出到首个内容 token 到达</td>
+<td>交互体感、流式是否生效</td>
+<td>把排队时间算进模型耗时</td>
+</tr>
+<tr>
+<td>TPOT</td>
+<td>生成阶段总时长 &#x2F;（输出 token 数 - 1）</td>
+<td>长回答体感、解码速度</td>
+<td>用平均总延迟替代</td>
+</tr>
+<tr>
+<td>P95 延迟</td>
+<td>端到端延迟的 95 分位</td>
+<td>SLA、容量规划</td>
+<td>只看均值掩盖长尾</td>
+</tr>
+<tr>
+<td>成功率</td>
+<td>通过业务校验的请求 &#x2F; 总请求</td>
+<td>可用性、版本对比</td>
+<td>用 HTTP 2xx 当成功</td>
+</tr>
+<tr>
+<td>Token 用量</td>
+<td>输入、输出、缓存命中分别统计</td>
+<td>成本归因、容量预估</td>
+<td>只统计总量不分方向</td>
+</tr>
+<tr>
+<td>每次成功请求成本</td>
+<td>总成本 &#x2F; 成功请求数</td>
+<td>真正的单位经济性</td>
+<td>用总成本除以总请求数</td>
+</tr>
+</tbody></table>
+<p>最后一行值得单独强调：<strong>分母必须是成功请求</strong>。一个版本把成功率从 90% 降到 70%，单请求成本可能下降了，但每次成功请求的成本反而上升——这才是业务的真实单位成本。</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># metrics.py：在流式响应里同时算出 TTFT 与 TPOT</span></span><br><span class="line"><span class="keyword">import</span> time</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">stream_chat</span>(<span class="params">client, model: <span class="built_in">str</span>, prompt: <span class="built_in">str</span></span>) -&gt; <span class="built_in">dict</span>:</span><br><span class="line">    start = time.perf_counter()</span><br><span class="line">    stream = client.chat.completions.create(</span><br><span class="line">        model=model,</span><br><span class="line">        messages=[&#123;<span class="string">&quot;role&quot;</span>: <span class="string">&quot;user&quot;</span>, <span class="string">&quot;content&quot;</span>: prompt&#125;],</span><br><span class="line">        stream=<span class="literal">True</span>,</span><br><span class="line">        stream_options=&#123;<span class="string">&quot;include_usage&quot;</span>: <span class="literal">True</span>&#125;,  <span class="comment"># 让最后一帧带回 usage 统计</span></span><br><span class="line">    )</span><br><span class="line">    first_token_at, output_tokens, parts = <span class="literal">None</span>, <span class="number">0</span>, []</span><br><span class="line">    <span class="keyword">for</span> chunk <span class="keyword">in</span> stream:</span><br><span class="line">        <span class="keyword">if</span> chunk.choices <span class="keyword">and</span> chunk.choices[<span class="number">0</span>].delta.content:</span><br><span class="line">            <span class="keyword">if</span> first_token_at <span class="keyword">is</span> <span class="literal">None</span>:</span><br><span class="line">                first_token_at = time.perf_counter()</span><br><span class="line">            parts.append(chunk.choices[<span class="number">0</span>].delta.content)</span><br><span class="line">            output_tokens += <span class="number">1</span></span><br><span class="line">        <span class="keyword">if</span> chunk.usage:  <span class="comment"># 只有最后一帧带 usage</span></span><br><span class="line">            output_tokens = chunk.usage.completion_tokens</span><br><span class="line">    end = time.perf_counter()</span><br><span class="line">    ttft = (first_token_at <span class="keyword">or</span> end) - start</span><br><span class="line">    tpot = (end - (first_token_at <span class="keyword">or</span> end)) / <span class="built_in">max</span>(output_tokens - <span class="number">1</span>, <span class="number">1</span>)</span><br><span class="line">    <span class="keyword">return</span> &#123;<span class="string">&quot;text&quot;</span>: <span class="string">&quot;&quot;</span>.join(parts), <span class="string">&quot;ttft&quot;</span>: ttft, <span class="string">&quot;tpot&quot;</span>: tpot, <span class="string">&quot;tokens&quot;</span>: output_tokens&#125;</span><br></pre></td></tr></table></figure>
+
+<p><strong>为什么必须分开看</strong>：TTFT 高通常是排队、Prompt 过长、首包网络问题；TPOT 高才是模型解码慢或服务端批处理被打满。前者可以通过缩短 Prompt、预热实例、换更近的接入点解决，后者往往只能换模型或换推理配置。混成一个数字，优化方向就只能靠猜。</p>
+<p>建议把 TTFT 与 TPOT 按模型打标签做成直方图，而不是记录平均值的仪表盘——<strong>LLM 的延迟分布是典型的长尾，平均值毫无诊断价值</strong>。</p>
+<hr>
+<h2 id="三、链路追踪：OpenTelemetry-GenAI-语义约定"><a href="#三、链路追踪：OpenTelemetry-GenAI-语义约定" class="headerlink" title="三、链路追踪：OpenTelemetry GenAI 语义约定"></a>三、链路追踪：OpenTelemetry GenAI 语义约定</h2><p>不要在 trace 里自造一套字段名。OpenTelemetry 已经把生成式 AI 的语义约定标准化，主流可观测后端（Langfuse、Phoenix、Grafana Tempo、Datadog）都按这套字段解析，用标准名意味着今天接的开源工具明天能直接换成商业平台。</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># tracing.py：按 GenAI 语义约定埋点</span></span><br><span class="line"><span class="keyword">from</span> opentelemetry <span class="keyword">import</span> trace</span><br><span class="line"><span class="keyword">from</span> opentelemetry.sdk.trace <span class="keyword">import</span> TracerProvider</span><br><span class="line"><span class="keyword">from</span> opentelemetry.sdk.trace.export <span class="keyword">import</span> BatchSpanProcessor</span><br><span class="line"><span class="keyword">from</span> opentelemetry.exporter.otlp.proto.http.trace_exporter <span class="keyword">import</span> OTLPSpanExporter</span><br><span class="line"></span><br><span class="line">provider = TracerProvider()</span><br><span class="line">provider.add_span_processor(</span><br><span class="line">    BatchSpanProcessor(OTLPSpanExporter(endpoint=<span class="string">&quot;http://otel-collector:4318/v1/traces&quot;</span>))</span><br><span class="line">)</span><br><span class="line">trace.set_tracer_provider(provider)</span><br><span class="line">tracer = trace.get_tracer(<span class="string">&quot;llm.app&quot;</span>)</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">call_llm</span>(<span class="params">client, model: <span class="built_in">str</span>, messages: <span class="built_in">list</span>, tenant: <span class="built_in">str</span>, session_id: <span class="built_in">str</span></span>):</span><br><span class="line">    <span class="keyword">with</span> tracer.start_as_current_span(<span class="string">&quot;chat&quot;</span>) <span class="keyword">as</span> span:      <span class="comment"># span 名用操作名，别用模型名</span></span><br><span class="line">        span.set_attribute(<span class="string">&quot;gen_ai.operation.name&quot;</span>, <span class="string">&quot;chat&quot;</span>)</span><br><span class="line">        span.set_attribute(<span class="string">&quot;gen_ai.system&quot;</span>, <span class="string">&quot;openai&quot;</span>)</span><br><span class="line">        span.set_attribute(<span class="string">&quot;gen_ai.request.model&quot;</span>, model)</span><br><span class="line">        span.set_attribute(<span class="string">&quot;gen_ai.request.temperature&quot;</span>, <span class="number">0.2</span>)</span><br><span class="line">        span.set_attribute(<span class="string">&quot;gen_ai.request.max_tokens&quot;</span>, <span class="number">800</span>)</span><br><span class="line">        span.set_attribute(<span class="string">&quot;app.tenant&quot;</span>, tenant)            <span class="comment"># 业务维度用自定义前缀</span></span><br><span class="line">        span.set_attribute(<span class="string">&quot;app.session_id&quot;</span>, session_id)</span><br><span class="line">        resp = client.chat.completions.create(model=model, messages=messages)</span><br><span class="line">        span.set_attribute(<span class="string">&quot;gen_ai.response.model&quot;</span>, resp.model)   <span class="comment"># 实际出参模型，防降级</span></span><br><span class="line">        span.set_attribute(<span class="string">&quot;gen_ai.usage.input_tokens&quot;</span>, resp.usage.prompt_tokens)</span><br><span class="line">        span.set_attribute(<span class="string">&quot;gen_ai.usage.output_tokens&quot;</span>, resp.usage.completion_tokens)</span><br><span class="line">        span.set_attribute(<span class="string">&quot;gen_ai.response.finish_reasons&quot;</span>, [resp.choices[<span class="number">0</span>].finish_reason])</span><br><span class="line">        <span class="keyword">return</span> resp</span><br></pre></td></tr></table></figure>
+
+<h3 id="3-1-span-的层级怎么切"><a href="#3-1-span-的层级怎么切" class="headerlink" title="3.1 span 的层级怎么切"></a>3.1 span 的层级怎么切</h3><ul>
+<li><strong>根 span</strong>：一次用户请求，覆盖从 HTTP 入口到响应返回，带租户、会话、接口名；</li>
+<li><strong>模型子 span</strong>：每次 LLM 调用一个，带标准 GenAI 属性；</li>
+<li><strong>工具子 span</strong>：每次检索、SQL、HTTP 调用一个，带目标与结果条数；</li>
+<li><strong>不要按 token 建 span</strong>：span 数量会爆炸，后端存不下也查不动。</li>
+</ul>
+<h3 id="3-2-属性的基数纪律"><a href="#3-2-属性的基数纪律" class="headerlink" title="3.2 属性的基数纪律"></a>3.2 属性的基数纪律</h3><p><strong>绝对不要把 Prompt 全文塞进 span 属性</strong>。高基数属性会撑爆后端的索引，而且把用户隐私原样写进了可观测系统。正文只在采样后的日志里存，span 里放哈希、长度、模板版本号。</p>
+<p><code>gen_ai.response.finish_reasons</code> 这个字段尤其值得盯：出现 <code>length</code> 说明被 <code>max_tokens</code> 截断，用户看到的是半截答案，而成功率统计不会报警；出现 <code>content_filter</code> 说明触发了内容审核，需要单独归因。</p>
+<hr>
+<h2 id="四、日志与隐私"><a href="#四、日志与隐私" class="headerlink" title="四、日志与隐私"></a>四、日志与隐私</h2><p>追踪解决”哪一步”，日志解决”输入了什么”。但 LLM 的日志天然携带最敏感的内容——用户的病历、合同、身份证号、内部代码。日志策略要在第一天定好，后期补是灾难。</p>
+<table>
+<thead>
+<tr>
+<th>数据</th>
+<th>落库比例</th>
+<th>保留期</th>
+<th>处理要求</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Prompt 原文</td>
+<td>采样 5%（异常 100%）</td>
+<td>7 天</td>
+<td>脱敏 + 静态加密 + 权限收敛</td>
+</tr>
+<tr>
+<td>响应原文</td>
+<td>采样 5%（异常 100%）</td>
+<td>7 天</td>
+<td>同上</td>
+</tr>
+<tr>
+<td>调用元数据</td>
+<td>全量</td>
+<td>180 天</td>
+<td>只含模型、token、耗时，不含正文</td>
+</tr>
+<tr>
+<td>评测与反馈结果</td>
+<td>全量</td>
+<td>1 年</td>
+<td>按租户隔离，去标识化</td>
+</tr>
+<tr>
+<td>成本明细</td>
+<td>全量</td>
+<td>2 年</td>
+<td>与财务口径对齐</td>
+</tr>
+</tbody></table>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># redact.py：落盘前脱敏，同时保留可去重的指纹</span></span><br><span class="line"><span class="keyword">import</span> hashlib</span><br><span class="line"><span class="keyword">import</span> re</span><br><span class="line"></span><br><span class="line">PATTERNS = [</span><br><span class="line">    (<span class="string">r&quot;1[3-9]\d&#123;9&#125;&quot;</span>, <span class="string">&quot;[PHONE]&quot;</span>),</span><br><span class="line">    (<span class="string">r&quot;\d&#123;17&#125;[\dXx]&quot;</span>, <span class="string">&quot;[ID_CARD]&quot;</span>),</span><br><span class="line">    (<span class="string">r&quot;[\w.+-]+@[\w-]+\.[\w.]+&quot;</span>, <span class="string">&quot;[EMAIL]&quot;</span>),</span><br><span class="line">    (<span class="string">r&quot;sk-[A-Za-z0-9]&#123;16,&#125;&quot;</span>, <span class="string">&quot;[API_KEY]&quot;</span>),</span><br><span class="line">]</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">redact</span>(<span class="params">text: <span class="built_in">str</span></span>) -&gt; <span class="built_in">tuple</span>[<span class="built_in">str</span>, <span class="built_in">str</span>]:</span><br><span class="line">    <span class="keyword">for</span> pattern, tag <span class="keyword">in</span> PATTERNS:</span><br><span class="line">        text = re.sub(pattern, tag, text)</span><br><span class="line">    <span class="comment"># 指纹用于&quot;同一段文本出现多少次&quot;的统计，不泄露原文</span></span><br><span class="line">    <span class="keyword">return</span> text, hashlib.sha256(text.encode(<span class="string">&quot;utf-8&quot;</span>)).hexdigest()[:<span class="number">16</span>]</span><br></pre></td></tr></table></figure>
+
+<p>三点经验：</p>
+<ol>
+<li><strong>采样要按状态分层</strong>，异常请求 100% 落库、正常请求低比例采样。否则出事时最需要的那条日志恰好被采掉了。</li>
+<li><strong>脱敏要可逆或可映射</strong>。客服、医疗场景里答案依赖真实信息，正确做法是”网关侧脱敏 + 映射表 + 回包还原”，映射表单独加密并与日志系统隔离。</li>
+<li><strong>保留期是合规红线</strong>。日志里既然有 Prompt，就等同于把用户数据复制了一份，保留越久风险越大；能用聚合指标替代的场景不要存原文。</li>
+</ol>
+<hr>
+<h2 id="五、成本模型：从-token-到美元"><a href="#五、成本模型：从-token-到美元" class="headerlink" title="五、成本模型：从 token 到美元"></a>五、成本模型：从 token 到美元</h2><p>成本治理的第一步是把 token 变成钱，而且要精确到每一次调用。价目表写死在代码里会随供应商调价失效，建议配置化并带版本号，账单对不上时能追溯到当时用的哪版价格。</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># cost.py：按价目表计算单次调用成本（美元 / 百万 token）</span></span><br><span class="line">PRICES = &#123;</span><br><span class="line">    <span class="string">&quot;gpt-4o&quot;</span>:      &#123;<span class="string">&quot;in&quot;</span>: <span class="number">2.50</span>, <span class="string">&quot;out&quot;</span>: <span class="number">10.00</span>, <span class="string">&quot;cached_in&quot;</span>: <span class="number">1.25</span>&#125;,</span><br><span class="line">    <span class="string">&quot;gpt-4o-mini&quot;</span>: &#123;<span class="string">&quot;in&quot;</span>: <span class="number">0.15</span>, <span class="string">&quot;out&quot;</span>: <span class="number">0.60</span>,  <span class="string">&quot;cached_in&quot;</span>: <span class="number">0.075</span>&#125;,</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">cost_usd</span>(<span class="params">model: <span class="built_in">str</span>, input_tokens: <span class="built_in">int</span>, output_tokens: <span class="built_in">int</span>, cached_tokens: <span class="built_in">int</span> = <span class="number">0</span></span>) -&gt; <span class="built_in">float</span>:</span><br><span class="line">    price = PRICES[model]</span><br><span class="line">    fresh = <span class="built_in">max</span>(input_tokens - cached_tokens, <span class="number">0</span>)   <span class="comment"># 命中缓存的前缀单独计价</span></span><br><span class="line">    <span class="keyword">return</span> (</span><br><span class="line">        fresh * price[<span class="string">&quot;in&quot;</span>]</span><br><span class="line">        + cached_tokens * price[<span class="string">&quot;cached_in&quot;</span>]</span><br><span class="line">        + output_tokens * price[<span class="string">&quot;out&quot;</span>]</span><br><span class="line">    ) / <span class="number">1_000_000</span></span><br></pre></td></tr></table></figure>
+
+<p>四个杠杆的收益差别很大，按投入产出排序：</p>
+<table>
+<thead>
+<tr>
+<th>杠杆</th>
+<th>原理</th>
+<th>典型节省</th>
+<th>前置条件</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>模型分级路由</td>
+<td>简单请求走小模型</td>
+<td>50%-80%</td>
+<td>有可靠的复杂度判别</td>
+</tr>
+<tr>
+<td>Prompt 缓存</td>
+<td>长前缀重复部分打折</td>
+<td>前缀部分省 50%-90%</td>
+<td>前缀稳定、不变序</td>
+</tr>
+<tr>
+<td>批处理接口</td>
+<td>非实时任务异步跑</td>
+<td>约 50%</td>
+<td>任务可延迟、非交互</td>
+</tr>
+<tr>
+<td>蒸馏微调</td>
+<td>小模型学大模型</td>
+<td>单位成本降一个量级</td>
+<td>有稳定任务与标注数据</td>
+</tr>
+</tbody></table>
+<h3 id="5-1-最容易被忽略的省钱项：输出长度"><a href="#5-1-最容易被忽略的省钱项：输出长度" class="headerlink" title="5.1 最容易被忽略的省钱项：输出长度"></a>5.1 最容易被忽略的省钱项：输出长度</h3><p>输出 token 单价是输入的 3-4 倍，而多数应用对输出长度没有任何约束。三个动作立竿见影：把 <code>max_tokens</code> 按场景压到合理值；在 System Prompt 里明确”控制在 200 字以内”；把”请详细说明”这类鼓励冗长的措辞删掉。<strong>一个每天都在跑的客服机器人，输出从 600 token 压到 250 token，账单直接砍掉一半，且用户满意度往往上升。</strong></p>
+<h3 id="5-2-缓存的前提是前缀稳定"><a href="#5-2-缓存的前提是前缀稳定" class="headerlink" title="5.2 缓存的前提是前缀稳定"></a>5.2 缓存的前提是前缀稳定</h3><p>供应商侧缓存是前缀匹配：一旦 System Prompt 里拼了时间戳、用户昵称、随机排序的工具列表，缓存命中率就是零。检查方法很简单——把同一段 Prompt 连发两次，看 <code>cached_tokens</code> 是否大于零。为负例付全价，是最冤枉的支出。</p>
+<hr>
+<h2 id="六、配额与预算：把成本关进笼子"><a href="#六、配额与预算：把成本关进笼子" class="headerlink" title="六、配额与预算：把成本关进笼子"></a>六、配额与预算：把成本关进笼子</h2><p>成本优化的天花板是”用户行为”，唯一可靠的办法是<strong>预算硬闸门</strong>，而不是月底看账单。配额要分三层：租户级（防单客户打爆全站）、应用级（防单功能失控）、账号级（防供应商整体配额被打穿）。</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># quota.py：租户级每日预算，Redis 原子累加避免并发超发</span></span><br><span class="line"><span class="keyword">import</span> redis</span><br><span class="line"></span><br><span class="line">r = redis.Redis(host=<span class="string">&quot;redis.internal&quot;</span>, port=<span class="number">6379</span>, decode_responses=<span class="literal">True</span>)</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">charge_or_reject</span>(<span class="params">tenant: <span class="built_in">str</span>, usd: <span class="built_in">float</span>, daily_budget: <span class="built_in">float</span> = <span class="number">20.0</span></span>) -&gt; <span class="built_in">bool</span>:</span><br><span class="line">    key = <span class="string">f&quot;budget:<span class="subst">&#123;tenant&#125;</span>&quot;</span></span><br><span class="line">    spent = r.incrbyfloat(key, usd)   <span class="comment"># 先记账再判断，避免&quot;检查-使用&quot;竞态</span></span><br><span class="line">    <span class="keyword">if</span> spent == usd:                  <span class="comment"># 当天第一次写入时设置过期</span></span><br><span class="line">        r.expire(key, <span class="number">86400</span>)</span><br><span class="line">    <span class="keyword">return</span> spent &lt;= daily_budget</span><br></pre></td></tr></table></figure>
+
+<p>注意这是”事后一笔”的软闸门，允许最后一笔略微超支，换来的是无锁的高并发性能。要求严格的场景可以改成预扣额度、结算返还。</p>
+<p>降级要有明确的档位，不能临时拍脑袋：</p>
+<table>
+<thead>
+<tr>
+<th>档位</th>
+<th>触发条件</th>
+<th>动作</th>
+<th>用户感知</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>L0 正常</td>
+<td>预算余量 &gt; 30%</td>
+<td>全功能、强模型</td>
+<td>无</td>
+</tr>
+<tr>
+<td>L1 收敛</td>
+<td>余量 10%-30%</td>
+<td>关语义缓存重建、缩短上下文、小模型兜底</td>
+<td>答案略简</td>
+</tr>
+<tr>
+<td>L2 降级</td>
+<td>余量 &lt; 10%</td>
+<td>只保留核心意图，关闭多轮与工具</td>
+<td>提示”服务繁忙”</td>
+</tr>
+<tr>
+<td>L3 熔断</td>
+<td>预算耗尽或供应商故障</td>
+<td>返回模板答案 &#x2F; 排队稍后重试</td>
+<td>明确告知</td>
+</tr>
+</tbody></table>
+<p><strong>降级必须是显式事件</strong>：写指标、发告警、在响应里带 <code>x-model-tier</code> 头，让前端能据此调整文案。悄悄降级、用户拿到质量骤降的答案却不知道原因，是口碑事故的常见起点。</p>
+<hr>
+<h2 id="七、质量监控：线上抽样评测与漂移告警"><a href="#七、质量监控：线上抽样评测与漂移告警" class="headerlink" title="七、质量监控：线上抽样评测与漂移告警"></a>七、质量监控：线上抽样评测与漂移告警</h2><p>延迟和成本可以靠埋点，质量不能。质量只能靠<strong>抽样 + 评测 + 反馈</strong>三件套，且必须常态化运行，而不是上线前跑一次。</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># judge.py：线上抽样，用模型裁判打分，低分样本进人工队列</span></span><br><span class="line"><span class="keyword">import</span> json</span><br><span class="line"><span class="keyword">from</span> openai <span class="keyword">import</span> OpenAI</span><br><span class="line"></span><br><span class="line">client = OpenAI()</span><br><span class="line"></span><br><span class="line">RUBRIC = <span class="string">&quot;&quot;&quot;你是严格的质量评审。给定问题、参考答案与模型答案，</span></span><br><span class="line"><span class="string">从事实正确性、完整性、是否答非所问三个角度打分（1-5 分）。</span></span><br><span class="line"><span class="string">只输出 JSON：&#123;&quot;score&quot;: 4, &quot;reason&quot;: &quot;简短理由&quot;&#125;&quot;&quot;&quot;</span></span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">judge</span>(<span class="params">question: <span class="built_in">str</span>, answer: <span class="built_in">str</span>, reference: <span class="built_in">str</span></span>) -&gt; <span class="built_in">dict</span>:</span><br><span class="line">    resp = client.chat.completions.create(</span><br><span class="line">        model=<span class="string">&quot;gpt-4o-mini&quot;</span>,</span><br><span class="line">        temperature=<span class="number">0</span>,</span><br><span class="line">        response_format=&#123;<span class="string">&quot;type&quot;</span>: <span class="string">&quot;json_object&quot;</span>&#125;,</span><br><span class="line">        messages=[</span><br><span class="line">            &#123;<span class="string">&quot;role&quot;</span>: <span class="string">&quot;system&quot;</span>, <span class="string">&quot;content&quot;</span>: RUBRIC&#125;,</span><br><span class="line">            &#123;<span class="string">&quot;role&quot;</span>: <span class="string">&quot;user&quot;</span>, <span class="string">&quot;content&quot;</span>: <span class="string">f&quot;问题：<span class="subst">&#123;question&#125;</span>\n参考：<span class="subst">&#123;reference&#125;</span>\n答案：<span class="subst">&#123;answer&#125;</span>&quot;</span>&#125;,</span><br><span class="line">        ],</span><br><span class="line">    )</span><br><span class="line">    <span class="keyword">return</span> json.loads(resp.choices[<span class="number">0</span>].message.content)</span><br></pre></td></tr></table></figure>
+
+<p>配套的三个机制：</p>
+<ul>
+<li><strong>抽样策略</strong>：日常按 1%-5% 随机抽，叠加”低置信度、长回答、用户点踩、触发降级”四类必抽，让样本覆盖风险而不是只覆盖流量。</li>
+<li><strong>漂移告警</strong>：把每日平均分、低分率、拒答率做成趋势线，设”连续两天下降超过 0.3 分”告警。模型供应商静默升级、检索库新增脏数据、Prompt 被误改，都会先在这条线上露头。</li>
+<li><strong>反馈闭环</strong>：点踩不是终点，要能一键把样本回灌进评测集，形成”线上问题 → 回归用例 → 下次发版验证”的循环。没有回灌通道的反馈系统，三个月后必然荒废。</li>
+</ul>
+<p>一个常见误判是把”用户没投诉”当成质量稳定。LLM 应用的失败往往是<strong>静默失败</strong>——答案错了但看起来很流畅，用户直接流失而不投诉。所以抽样评测不能省。</p>
+<hr>
+<h2 id="八、常见误区与落地清单"><a href="#八、常见误区与落地清单" class="headerlink" title="八、常见误区与落地清单"></a>八、常见误区与落地清单</h2><table>
+<thead>
+<tr>
+<th>误区</th>
+<th>现象</th>
+<th>正确做法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>只监控 HTTP 状态码</td>
+<td>错误率 0.1%，用户投诉不断</td>
+<td>增加业务级成功判定</td>
+</tr>
+<tr>
+<td>只看平均延迟</td>
+<td>均值 1.2 秒，P95 十八秒</td>
+<td>全部分位数看板，告警看 P95</td>
+</tr>
+<tr>
+<td>不记 cached_tokens</td>
+<td>缓存开了但没命中，白付全价</td>
+<td>每次调用记录命中量并核对</td>
+</tr>
+<tr>
+<td>成本不分租户</td>
+<td>账单爆炸找不到责任人</td>
+<td>所有调用强制带租户标签</td>
+</tr>
+<tr>
+<td>日志全量存原文</td>
+<td>存储成本高且合规风险大</td>
+<td>分层采样 + 脱敏 + 短保留</td>
+</tr>
+<tr>
+<td>用总成本除总请求</td>
+<td>成功率下降时单位成本”变好”</td>
+<td>分母改为成功请求数</td>
+</tr>
+<tr>
+<td>只做上线前评测</td>
+<td>模型静默升级无人察觉</td>
+<td>线上抽样评测常态化</td>
+</tr>
+<tr>
+<td>预算靠月底对账</td>
+<td>月中就超支三倍</td>
+<td>实时硬闸门 + 分档降级</td>
+</tr>
+</tbody></table>
+<hr>
+<h2 id="生产实践清单"><a href="#生产实践清单" class="headerlink" title="生产实践清单"></a>生产实践清单</h2><ul>
+<li><input disabled="" type="checkbox"> 一次请求生成唯一 <code>request_id</code>，贯穿 trace、指标、日志、反馈四套数据</li>
+<li><input disabled="" type="checkbox"> 按 GenAI 语义约定埋点，span 名用操作名，属性不放正文</li>
+<li><input disabled="" type="checkbox"> TTFT 与 TPOT 分开统计并按模型打标签，看板只展示分位数</li>
+<li><input disabled="" type="checkbox"> 成功率使用业务校验结果，不用 HTTP 状态码</li>
+<li><input disabled="" type="checkbox"> 每次调用记录输入、输出、缓存命中 token 与折算成本</li>
+<li><input disabled="" type="checkbox"> 成本按租户、功能、模型三维归因，每日出报表</li>
+<li><input disabled="" type="checkbox"> 租户级、应用级预算硬闸门，超限返回明确错误而非静默失败</li>
+<li><input disabled="" type="checkbox"> 四级降级预案定义清楚并演练过至少一次</li>
+<li><input disabled="" type="checkbox"> 日志分层采样，异常 100% 落库，正文脱敏后短期保留</li>
+<li><input disabled="" type="checkbox"> 线上抽样评测常驻，漂移告警接到值班群</li>
+<li><input disabled="" type="checkbox"> 点踩样本可一键回灌评测集，形成回归闭环</li>
+<li><input disabled="" type="checkbox"> 每次发版对比”每次成功请求成本”，作为核心发布指标</li>
+</ul>
+<hr>
+<h2 id="本章小结"><a href="#本章小结" class="headerlink" title="本章小结"></a>本章小结</h2><table>
+<thead>
+<tr>
+<th>要点</th>
+<th>结论</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>三层观测</td>
+<td>请求链路看编排、模型调用看消耗、业务结果看价值，靠 request_id 串起来</td>
+</tr>
+<tr>
+<td>指标</td>
+<td>TTFT、TPOT、P95、成功率、token 用量、每次成功请求成本，六个足够</td>
+</tr>
+<tr>
+<td>追踪</td>
+<td>用 OpenTelemetry GenAI 语义约定，span 按模型与工具切分，属性防高基数</td>
+</tr>
+<tr>
+<td>隐私</td>
+<td>分层采样、落盘脱敏、短保留期，异常样本全量留</td>
+</tr>
+<tr>
+<td>成本</td>
+<td>输入输出分开计价，缓存命中和输出长度是两个最大杠杆</td>
+</tr>
+<tr>
+<td>预算</td>
+<td>硬闸门 + 四级降级，降级必须显式可感知</td>
+</tr>
+<tr>
+<td>质量</td>
+<td>抽样评测 + 漂移告警 + 反馈回灌，构成常态化闭环</td>
+</tr>
+</tbody></table>
+<hr>
+<h2 id="扩展阅读"><a href="#扩展阅读" class="headerlink" title="扩展阅读"></a>扩展阅读</h2><ul>
+<li>OpenTelemetry 生成式 AI 语义约定（GenAI Semantic Conventions）</li>
+<li>OpenLLMetry &#x2F; Langfuse &#x2F; Arize Phoenix 的埋点实现</li>
+<li>FinOps Foundation：AI 与云成本治理框架</li>
+<li>本博客 <a href="/ai-engineering/10-ai-gateway-guide/">第十一章：AI 网关：多模型路由、限流与成本治理</a>（网关侧的统一计量与配额）、<a href="/ai-engineering/04-agent-production-engineering/">第四章：Agent 生产化与工程实践</a>（多步编排下的成本与延迟）、<a href="/ai-engineering/07-llm-inference-deployment/">第八章：LLM 推理与部署</a>（自托管的单位成本核算）</li>
+</ul>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD/" rel="tag"># 人工智能</a>
+              <a href="/tags/LLM/" rel="tag"># LLM</a>
+              <a href="/tags/%E5%8F%AF%E8%A7%82%E6%B5%8B%E6%80%A7/" rel="tag"># 可观测性</a>
+              <a href="/tags/%E4%BA%91%E5%8E%9F%E7%94%9F/" rel="tag"># 云原生</a>
+              <a href="/tags/FinOps/" rel="tag"># FinOps</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/ai-engineering/12-prompt-engineering-structured-output/" rel="prev" title="第十三章：Prompt 工程与结构化输出：让模型稳定返回可用数据">
+                  <i class="fa fa-angle-left"></i> 第十三章：Prompt 工程与结构化输出：让模型稳定返回可用数据
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/ai-engineering/14-multi-agent-langgraph/" rel="next" title="第十五章：多智能体与 LangGraph 工作流：状态、路由与人机协同">
+                  第十五章：多智能体与 LangGraph 工作流：状态、路由与人机协同 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">my</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+    <span title="站点总字数">4.2m</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+    <span title="站点阅读时长">62:55</span>
+  </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+</body>
+</html>
