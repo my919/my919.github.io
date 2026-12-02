@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"my919.github.io","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="05 并发（上）：线程、JMM、volatile、synchronized、CAS、AQS1. 线程基础6 种状态（Thread.State）123456NEW -&gt; RUNNABLE -&gt; (BLOCKED 等 monitor 锁 | WAITING wait&#x2F;join&#x2F;park | TIMED_WAITING sleep&#x2F;超时wait)                -&gt; T">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Java 面试 05：并发（上）线程、JMM 与锁">
+<meta property="og:url" content="https://my919.github.io/java/interview/05-concurrency-jmm-locks/index.html">
+<meta property="og:site_name" content="my">
+<meta property="og:description" content="05 并发（上）：线程、JMM、volatile、synchronized、CAS、AQS1. 线程基础6 种状态（Thread.State）123456NEW -&gt; RUNNABLE -&gt; (BLOCKED 等 monitor 锁 | WAITING wait&#x2F;join&#x2F;park | TIMED_WAITING sleep&#x2F;超时wait)                -&gt; T">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-02T02:05:00.000Z">
+<meta property="article:modified_time" content="2026-12-02T14:08:52.125Z">
+<meta property="article:author" content="my">
+<meta property="article:tag" content="Java">
+<meta property="article:tag" content="并发编程">
+<meta property="article:tag" content="面试">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://my919.github.io/java/interview/05-concurrency-jmm-locks/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://my919.github.io/java/interview/05-concurrency-jmm-locks/","path":"java/interview/05-concurrency-jmm-locks/","title":"Java 面试 05：并发（上）线程、JMM 与锁"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>Java 面试 05：并发（上）线程、JMM 与锁 | my</title>
+  
+
+
+
+
+
+
+
+
+  
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hexo-generator-searchdb/1.5.0/search.js" integrity="sha256-xFC6PJ82SL9b3WkGjFavNiA9gm5z6UBxWPiu4CYjptg=" crossorigin="anonymous" defer></script>
+<script src="/js/third-party/search/local-search.js" defer></script>
+
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+
+
+
+  
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><script class="next-config" data-name="mathjax" type="application/json">{"enable":true,"tags":"ams","display_overflow":"scroll","js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-mml-chtml.js","integrity":"sha256-ihPtDDm7pTmSF9ViEsItlvsrBTsNkz0MOXMchzOwCQw="}}</script>
+<script src="/js/third-party/math/mathjax.js" defer></script>
+
+
+<style>
+.links-of-author-item a[href*="gitee.com"] i {
+  display: inline-block;
+  width: 1.25em;
+  height: 1.25em;
+  background: #C71D23;
+  border-radius: 3px;
+  position: relative;
+  vertical-align: middle;
+  line-height: 1.25em;
+  text-align: center;
+  font-size: 0.75em;
+  color: #fff;
+  font-weight: bold;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.links-of-author-item a[href*="gitee.com"] i::before {
+  content: "G";
+}
+.links-of-author-item a[href*="gitee.com"] i > * {
+  display: none;
+}
+</style>
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+<style>mjx-container[jax="SVG"] {
+  direction: ltr;
+}
+
+mjx-container[jax="SVG"] > svg {
+  overflow: visible;
+}
+
+mjx-container[jax="SVG"][display="true"] {
+  display: block;
+  text-align: center;
+  margin: 1em 0;
+}
+
+mjx-container[jax="SVG"][justify="left"] {
+  text-align: left;
+}
+
+mjx-container[jax="SVG"][justify="right"] {
+  text-align: right;
+}
+
+g[data-mml-node="merror"] > g {
+  fill: red;
+  stroke: red;
+}
+
+g[data-mml-node="merror"] > rect[data-background] {
+  fill: yellow;
+  stroke: none;
+}
+
+g[data-mml-node="mtable"] > line[data-line] {
+  stroke-width: 70px;
+  fill: none;
+}
+
+g[data-mml-node="mtable"] > rect[data-frame] {
+  stroke-width: 70px;
+  fill: none;
+}
+
+g[data-mml-node="mtable"] > .mjx-dashed {
+  stroke-dasharray: 140;
+}
+
+g[data-mml-node="mtable"] > .mjx-dotted {
+  stroke-linecap: round;
+  stroke-dasharray: 0,140;
+}
+
+g[data-mml-node="mtable"] > svg {
+  overflow: visible;
+}
+
+[jax="SVG"] mjx-tool {
+  display: inline-block;
+  position: relative;
+  width: 0;
+  height: 0;
+}
+
+[jax="SVG"] mjx-tool > mjx-tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+mjx-tool > mjx-tip {
+  display: inline-block;
+  padding: .2em;
+  border: 1px solid #888;
+  font-size: 70%;
+  background-color: #F8F8F8;
+  color: black;
+  box-shadow: 2px 2px 5px #AAAAAA;
+}
+
+g[data-mml-node="maction"][data-toggle] {
+  cursor: pointer;
+}
+
+mjx-status {
+  display: block;
+  position: fixed;
+  left: 1em;
+  bottom: 1em;
+  min-width: 25%;
+  padding: .2em .4em;
+  border: 1px solid #888;
+  font-size: 90%;
+  background-color: #F8F8F8;
+  color: black;
+}
+
+foreignObject[data-mjx-xml] {
+  font-family: initial;
+  line-height: normal;
+  overflow: visible;
+}
+
+.MathJax path {
+  stroke-width: 3;
+}
+
+mjx-container[display="true"] {
+  overflow: auto hidden;
+}
+
+mjx-container[display="true"] + br {
+  display: none;
+}
+</style></head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">my</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索引擎" role="button">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>标签</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>分类</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>归档</a></li><li class="menu-item menu-item-project"><a href="/project/" rel="section"><i class="fa fa-briefcase fa-fw"></i>项目</a></li><li class="menu-item menu-item-service"><a href="/service/" rel="section"><i class="fa fa-server fa-fw"></i>服务</a></li><li class="menu-item menu-item-springboot"><a href="/springboot/" rel="section"><i class="fa fa-leaf fa-fw"></i>SpringBoot</a></li><li class="menu-item menu-item-springcloudalibaba"><a href="/springcloudalibaba/" rel="section"><i class="fa fa-cloud fa-fw"></i>SpringCloudAlibaba</a></li><li class="menu-item menu-item-database"><a href="/database/" rel="section"><i class="fa fa-database fa-fw"></i>数据库</a></li><li class="menu-item menu-item-distributed"><a href="/distributed/" rel="section"><i class="fa fa-project-diagram fa-fw"></i>分布式</a></li><li class="menu-item menu-item-python"><a href="/python/" rel="section"><i class="fab fa-python fa-fw"></i>Python</a></li><li class="menu-item menu-item-java"><a href="/java/" rel="section"><i class="fab fa-java fa-fw"></i>Java</a></li><li class="menu-item menu-item-linux"><a href="/linux/" rel="section"><i class="fab fa-linux fa-fw"></i>Linux</a></li><li class="menu-item menu-item-redis"><a href="/redis/" rel="section"><i class="fa fa-bolt fa-fw"></i>Redis 缓存</a></li><li class="menu-item menu-item-golang"><a href="/golang/" rel="section"><i class="fa fa-code fa-fw"></i>Go 语言</a></li><li class="menu-item menu-item-jvm"><a href="/jvm/" rel="section"><i class="fa fa-coffee fa-fw"></i>JVM</a></li><li class="menu-item menu-item-c"><a href="/c/" rel="section"><i class="fa fa-file-code fa-fw"></i>C 语言</a></li><li class="menu-item menu-item-rust"><a href="/rust/" rel="section"><i class="fa fa-cog fa-fw"></i>Rust 语言</a></li><li class="menu-item menu-item-nodejs"><a href="/nodejs/" rel="section"><i class="fab fa-node-js fa-fw"></i>Node.js 全栈</a></li><li class="menu-item menu-item-algorithm"><a href="/algorithm/" rel="section"><i class="fa fa-code-branch fa-fw"></i>数据结构与算法</a></li><li class="menu-item menu-item-linear-algebra"><a href="/linear-algebra/" rel="section"><i class="fa fa-square-root-alt fa-fw"></i>MIT 线性代数</a></li><li class="menu-item menu-item-advanced-math"><a href="/advanced-math/" rel="section"><i class="fa fa-calculator fa-fw"></i>高等数学</a></li><li class="menu-item menu-item-concurrency"><a href="/concurrency/" rel="section"><i class="fa fa-random fa-fw"></i>并发编程</a></li><li class="menu-item menu-item-network"><a href="/network/" rel="section"><i class="fa fa-network-wired fa-fw"></i>计算机网络</a></li><li class="menu-item menu-item-realtime"><a href="/realtime/" rel="section"><i class="fa fa-broadcast-tower fa-fw"></i>实时通信</a></li><li class="menu-item menu-item-api"><a href="/api/" rel="section"><i class="fa fa-code fa-fw"></i>API 与接口</a></li><li class="menu-item menu-item-netty"><a href="/netty/" rel="section"><i class="fa fa-plug fa-fw"></i>Netty</a></li><li class="menu-item menu-item-mq"><a href="/mq/" rel="section"><i class="fa fa-exchange fa-fw"></i>消息队列</a></li><li class="menu-item menu-item-mysql"><a href="/mysql/" rel="section"><i class="fa fa-database fa-fw"></i>MySQL 深入</a></li><li class="menu-item menu-item-dal"><a href="/dal/" rel="section"><i class="fa fa-layer-group fa-fw"></i>数据访问层</a></li><li class="menu-item menu-item-search"><a href="/search/" rel="section"><i class="fa fa-search fa-fw"></i>搜索引擎</a></li><li class="menu-item menu-item-datascience"><a href="/datascience/" rel="section"><i class="fa fa-chart-bar fa-fw"></i>数据工程</a></li><li class="menu-item menu-item-design"><a href="/design/" rel="section"><i class="fa fa-cubes fa-fw"></i>设计模式</a></li><li class="menu-item menu-item-architecture"><a href="/architecture/" rel="section"><i class="fa fa-drafting-compass fa-fw"></i>系统架构</a></li><li class="menu-item menu-item-blockchain"><a href="/blockchain/" rel="section"><i class="fa fa-link fa-fw"></i>区块链</a></li><li class="menu-item menu-item-codereview"><a href="/codereview/" rel="section"><i class="fa fa-search fa-fw"></i>工程规范与代码质量</a></li><li class="menu-item menu-item-test"><a href="/test/" rel="section"><i class="fa fa-vial fa-fw"></i>自动化测试</a></li><li class="menu-item menu-item-docker"><a href="/docker/" rel="section"><i class="fab fa-docker fa-fw"></i>Docker 容器化</a></li><li class="menu-item menu-item-kubernetes"><a href="/kubernetes/" rel="section"><i class="fa fa-dharmachakra fa-fw"></i>云原生与 Kubernetes</a></li><li class="menu-item menu-item-devops"><a href="/devops/" rel="section"><i class="fa fa-infinity fa-fw"></i>DevOps 与平台工程</a></li><li class="menu-item menu-item-nginx"><a href="/nginx/" rel="section"><i class="fa fa-balance-scale fa-fw"></i>Nginx</a></li><li class="menu-item menu-item-observability"><a href="/observability/" rel="section"><i class="fa fa-chart-line fa-fw"></i>可观测与稳定性</a></li><li class="menu-item menu-item-performance"><a href="/performance/" rel="section"><i class="fa fa-tachometer-alt fa-fw"></i>性能优化</a></li><li class="menu-item menu-item-security"><a href="/security/" rel="section"><i class="fa fa-shield-alt fa-fw"></i>安全</a></li><li class="menu-item menu-item-tool"><a href="/tool/" rel="section"><i class="fa fa-tools fa-fw"></i>工具与效率</a></li><li class="menu-item menu-item-frontend"><a href="/frontend/" rel="section"><i class="fa fa-desktop fa-fw"></i>前端与移动端</a></li><li class="menu-item menu-item-vue"><a href="/vue/" rel="section"><i class="fab fa-vuejs fa-fw"></i>Vue</a></li><li class="menu-item menu-item-ai"><a href="/ai/" rel="section"><i class="fa fa-robot fa-fw"></i>人工智能</a></li><li class="menu-item menu-item-ai-engineering"><a href="/ai-engineering/" rel="section"><i class="fa fa-brain fa-fw"></i>AI 工程化</a></li><li class="menu-item menu-item-embedded"><a href="/embedded/" rel="section"><i class="fa fa-microchip fa-fw"></i>嵌入式与机器人</a></li><li class="menu-item menu-item-opencv"><a href="/opencv/" rel="section"><i class="fa fa-eye fa-fw"></i>OpenCV</a></li><li class="menu-item menu-item-video"><a href="/video/" rel="section"><i class="fa fa-video fa-fw"></i>音视频</a></li><li class="menu-item menu-item-management"><a href="/management/" rel="section"><i class="fa fa-users fa-fw"></i>职业与管理</a></li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>搜索引擎
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+      <div class="search-header">
+        <span class="search-icon">
+          <i class="fa fa-search"></i>
+        </span>
+        <div class="search-input-container">
+          <input autocomplete="off" autocapitalize="off" maxlength="80"
+                placeholder="搜索..." spellcheck="false"
+                type="search" class="search-input">
+        </div>
+        <span class="popup-btn-close" role="button">
+          <i class="fa fa-times-circle"></i>
+        </span>
+      </div>
+      <div class="search-result-container">
+        <div class="search-result-icon">
+          <i class="fa fa-spinner fa-pulse fa-5x"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-1"><a class="nav-link" href="#05-%E5%B9%B6%E5%8F%91%EF%BC%88%E4%B8%8A%EF%BC%89%EF%BC%9A%E7%BA%BF%E7%A8%8B%E3%80%81JMM%E3%80%81volatile%E3%80%81synchronized%E3%80%81CAS%E3%80%81AQS"><span class="nav-number">1.</span> <span class="nav-text">05 并发（上）：线程、JMM、volatile、synchronized、CAS、AQS</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E7%BA%BF%E7%A8%8B%E5%9F%BA%E7%A1%80"><span class="nav-number">1.1.</span> <span class="nav-text">1. 线程基础</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#6-%E7%A7%8D%E7%8A%B6%E6%80%81%EF%BC%88Thread-State%EF%BC%89"><span class="nav-number">1.1.1.</span> <span class="nav-text">6 种状态（Thread.State）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%90%AF%E5%8A%A8%E4%B8%8E%E4%B8%AD%E6%96%AD"><span class="nav-number">1.1.2.</span> <span class="nav-text">启动与中断</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-JMM%EF%BC%88Java-%E5%86%85%E5%AD%98%E6%A8%A1%E5%9E%8B%EF%BC%89"><span class="nav-number">1.2.</span> <span class="nav-text">2. JMM（Java 内存模型）</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%A0%B8%E5%BF%83%E7%BB%93%E8%AE%BA"><span class="nav-number">1.2.1.</span> <span class="nav-text">核心结论</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#happens-before%EF%BC%88%E5%BF%85%E9%A1%BB%E4%BC%9A%E8%83%8C%E7%9A%84%E5%87%A0%E6%9D%A1%EF%BC%89"><span class="nav-number">1.2.2.</span> <span class="nav-text">happens-before（必须会背的几条）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E9%87%8D%E6%8E%92%E5%BA%8F%E7%A4%BA%E4%BE%8B%EF%BC%88%E7%BB%8F%E5%85%B8-DCL-%E9%97%AE%E9%A2%98%EF%BC%89"><span class="nav-number">1.2.3.</span> <span class="nav-text">重排序示例（经典 DCL 问题）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-volatile"><span class="nav-number">1.3.</span> <span class="nav-text">3. volatile</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E8%AF%AD%E4%B9%89%EF%BC%88%E4%B8%A4%E5%8F%A5%E8%AF%9D%EF%BC%89"><span class="nav-number">1.3.1.</span> <span class="nav-text">语义（两句话）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%BA%94%E7%94%A8%E5%9C%BA%E6%99%AF"><span class="nav-number">1.3.2.</span> <span class="nav-text">应用场景</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-synchronized"><span class="nav-number">1.4.</span> <span class="nav-text">4. synchronized</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E4%BD%BF%E7%94%A8%E5%BD%A2%E5%BC%8F%E4%B8%8E%E9%94%81%E5%AF%B9%E8%B1%A1%EF%BC%88%E8%80%83%E7%82%B9%EF%BC%89"><span class="nav-number">1.4.1.</span> <span class="nav-text">使用形式与锁对象（考点）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%BA%95%E5%B1%82"><span class="nav-number">1.4.2.</span> <span class="nav-text">底层</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E9%94%81%E5%8D%87%E7%BA%A7%EF%BC%88JDK-6-%E4%BC%98%E5%8C%96%EF%BC%8CJDK-15-%E8%B5%B7%E5%81%8F%E5%90%91%E9%94%81%E9%BB%98%E8%AE%A4%E5%85%B3%E9%97%AD%E5%B9%B6%E5%BA%9F%E5%BC%83%EF%BC%89"><span class="nav-number">1.4.3.</span> <span class="nav-text">锁升级（JDK 6 优化，JDK 15 起偏向锁默认关闭并废弃）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-CAS%E3%80%81%E5%8E%9F%E5%AD%90%E7%B1%BB%E3%80%81LongAdder"><span class="nav-number">1.5.</span> <span class="nav-text">5. CAS、原子类、LongAdder</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-AQS-%E4%B8%8E-ReentrantLock"><span class="nav-number">1.6.</span> <span class="nav-text">6. AQS 与 ReentrantLock</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#AQS-%E9%AA%A8%E6%9E%B6"><span class="nav-number">1.6.1.</span> <span class="nav-text">AQS 骨架</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#ReentrantLock-vs-synchronized"><span class="nav-number">1.6.2.</span> <span class="nav-text">ReentrantLock vs synchronized</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#Condition-%E7%9A%84%E6%AD%A3%E7%A1%AE%E7%94%A8%E6%B3%95%EF%BC%88%E6%9C%89%E7%95%8C%E7%BC%93%E5%86%B2%E5%8C%BA%EF%BC%89"><span class="nav-number">1.6.3.</span> <span class="nav-text">Condition 的正确用法（有界缓冲区）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#ReadWriteLock-StampedLock"><span class="nav-number">1.6.4.</span> <span class="nav-text">ReadWriteLock &#x2F; StampedLock</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E6%AD%BB%E9%94%81"><span class="nav-number">1.7.</span> <span class="nav-text">7. 死锁</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-%E5%AE%89%E5%85%A8%E5%8F%91%E5%B8%83%E4%B8%8E%E4%B8%8D%E5%8F%AF%E5%8F%98%E5%AF%B9%E8%B1%A1"><span class="nav-number">1.8.</span> <span class="nav-text">8. 安全发布与不可变对象</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#9-%E9%AB%98%E9%A2%91%E8%BF%BD%E9%97%AE%E6%B8%85%E5%8D%95"><span class="nav-number">1.9.</span> <span class="nav-text">9. 高频追问清单</span></a></li></ol></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">my</p>
+  <div class="site-description" itemprop="description"></div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">485</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">49</span>
+        <span class="site-state-item-name">分类</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">132</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author animated">
+      <span class="links-of-author-item">
+        <a href="https://github.com/my919" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;my919" rel="noopener me" target="_blank"><i class="fab fa-github fa-fw"></i>GitHub</a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="https://gitee.com/my919" title="Gitee → https:&#x2F;&#x2F;gitee.com&#x2F;my919" rel="noopener me" target="_blank"><i class="fab fa-gitee fa-fw"></i>Gitee</a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="mailto:yeal166@163.com" title="E-Mail → mailto:yeal166@163.com" rel="noopener me" target="_blank"><i class="fa fa-envelope fa-fw"></i>E-Mail</a>
+      </span>
+  </div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://my919.github.io/java/interview/05-concurrency-jmm-locks/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="my">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="my">
+      <meta itemprop="description" content="">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="Java 面试 05：并发（上）线程、JMM 与锁 | my">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          Java 面试 05：并发（上）线程、JMM 与锁
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+      
+
+      <time title="创建时间：2026-12-02 10:05:00 / 修改时间：22:08:52" itemprop="dateCreated datePublished" datetime="2026-12-02T10:05:00+08:00">2026-12-02</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">分类于</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/Java/" itemprop="url" rel="index"><span itemprop="name">Java</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>9.6k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>9 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><h1 id="05-并发（上）：线程、JMM、volatile、synchronized、CAS、AQS"><a href="#05-并发（上）：线程、JMM、volatile、synchronized、CAS、AQS" class="headerlink" title="05 并发（上）：线程、JMM、volatile、synchronized、CAS、AQS"></a>05 并发（上）：线程、JMM、volatile、synchronized、CAS、AQS</h1><h2 id="1-线程基础"><a href="#1-线程基础" class="headerlink" title="1. 线程基础"></a>1. 线程基础</h2><h3 id="6-种状态（Thread-State）"><a href="#6-种状态（Thread-State）" class="headerlink" title="6 种状态（Thread.State）"></a>6 种状态（<code>Thread.State</code>）</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">NEW -&gt; RUNNABLE -&gt; (BLOCKED 等 monitor 锁 | WAITING wait/join/park | TIMED_WAITING sleep/超时wait)</span><br><span class="line">                -&gt; TERMINATED</span><br><span class="line">// 【坑】RUNNABLE 包含了操作系统的 Ready 和 Running，也包含阻塞在 native IO 的线程</span><br><span class="line">//      -&gt; &quot;线程在 RUNNABLE 但 CPU 没跑&quot; 是正常现象（正在 read socket）</span><br><span class="line">// 【坑】等 synchronized 是 BLOCKED；等 Lock.lock() 是 WAITING（AQS 用 park）</span><br><span class="line">//      jstack 里看到 &quot;waiting for monitor entry&quot; = BLOCKED，&quot;waiting on condition&quot; = WAITING</span><br></pre></td></tr></table></figure>
+
+<h3 id="启动与中断"><a href="#启动与中断" class="headerlink" title="启动与中断"></a>启动与中断</h3><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 【坑】start() 才是新线程；run() 直接调用就是当前线程同步执行（常见笔误）</span></span><br><span class="line"><span class="comment">// 【坑】start() 两次 -&gt; IllegalThreadStateException</span></span><br><span class="line"></span><br><span class="line"><span class="comment">// 停止线程只能用中断，不要用 stop()（已废弃：会释放所有锁留下不一致状态）</span></span><br><span class="line">thread.interrupt();</span><br><span class="line"><span class="comment">// 响应中断的两种正确姿势：</span></span><br><span class="line"><span class="comment">// a) 循环条件检查</span></span><br><span class="line"><span class="keyword">while</span> (!Thread.currentThread().isInterrupted() &amp;&amp; moreWork()) &#123; doWork(); &#125;</span><br><span class="line"><span class="comment">// b) 捕获 InterruptedException -&gt; 恢复标志位后退出</span></span><br><span class="line"><span class="keyword">catch</span> (InterruptedException e) &#123; Thread.currentThread().interrupt(); <span class="keyword">return</span>; &#125;</span><br><span class="line"><span class="comment">// 【坑】catch 后不恢复标志 = 吞掉中断，线程池的 shutdownNow 将失效（考频极高）</span></span><br><span class="line"><span class="comment">// 【坑】在 finally 里做清理时若线程已中断，某些 IO 操作会立即抛异常，清理可能不完整</span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li><code>sleep(long)</code> 不释放锁；<code>wait()</code> 释放 monitor 锁并要求持有该锁（否则 <code>IllegalMonitorStateException</code>）。</li>
+<li><code>join()</code> 内部是 <code>synchronized + wait(0)</code>，会持有被 join 线程对象锁 -&gt; 不要在 join 目标上做其他同步。</li>
+<li><code>yield()</code> 只是提示调度器，实际效果不可依赖，测试里用 <code>Thread.sleep(1)</code> 同步线程是<strong>错误做法</strong>（用 <code>CountDownLatch</code>）。</li>
+</ul>
+<h2 id="2-JMM（Java-内存模型）"><a href="#2-JMM（Java-内存模型）" class="headerlink" title="2. JMM（Java 内存模型）"></a>2. JMM（Java 内存模型）</h2><h3 id="核心结论"><a href="#核心结论" class="headerlink" title="核心结论"></a>核心结论</h3><p>JMM 不是”工作内存&#x2F;主内存”的物理模型（那是帮助理解的抽象），而是一套<strong>规范</strong>：规定一个线程的写何时对其他线程可见。它通过<strong>禁止编译器和 CPU 重排序 + 插入内存屏障</strong>来实现。</p>
+<p>三大性质：</p>
+<ul>
+<li><strong>原子性</strong>：<code>long/double</code> 非 volatile 读写在旧规范允许拆成两次 32 位操作（HotSpot 实际是原子的，但<strong>规范不保证</strong>，所以共享的 long 计数器必须用 <code>volatile</code>&#x2F;<code>AtomicLong</code>）。</li>
+<li><strong>可见性</strong>：一个线程的修改何时对其他线程可见。</li>
+<li><strong>有序性</strong>：as-if-serial 只对单线程成立，多线程下<strong>除数据依赖外的重排序是合法的</strong>。</li>
+</ul>
+<h3 id="happens-before（必须会背的几条）"><a href="#happens-before（必须会背的几条）" class="headerlink" title="happens-before（必须会背的几条）"></a>happens-before（必须会背的几条）</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">1. 程序顺序规则：同一线程内，前面的操作 hb 后面的（按控制流实际执行）</span><br><span class="line">2. 监视器锁：unlock hb 后续对同一把锁的 lock</span><br><span class="line">3. volatile 写 hb 后续对同一变量的读</span><br><span class="line">4. 线程启动：Thread.start() hb 该线程内任何操作</span><br><span class="line">5. 线程终止：线程内任何操作 hb 其他线程从 join() 返回</span><br><span class="line">6. 中断：interrupt() hb 被中断线程检测到中断</span><br><span class="line">7. 对象创建：构造器完成 hb finalize / 其他线程看到引用</span><br><span class="line">8. 传递性</span><br></pre></td></tr></table></figure>
+
+<h3 id="重排序示例（经典-DCL-问题）"><a href="#重排序示例（经典-DCL-问题）" class="headerlink" title="重排序示例（经典 DCL 问题）"></a>重排序示例（经典 DCL 问题）</h3><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 没有 volatile 时，new 的三步可能被重排为 1-&gt;3-&gt;2：</span></span><br><span class="line"><span class="comment">//   1. 分配内存  2. 初始化对象  3. 把引用赋给 instance</span></span><br><span class="line"><span class="comment">// 另一个线程读到非 null 的 instance，但对象还没初始化完 -&gt; 拿到&quot;半成品&quot;</span></span><br><span class="line"><span class="keyword">class</span> <span class="title class_">Singleton</span> &#123;</span><br><span class="line">    <span class="keyword">private</span> <span class="keyword">static</span> <span class="keyword">volatile</span> Singleton instance;      <span class="comment">// 【必须 volatile】</span></span><br><span class="line">    <span class="type">private</span> <span class="title function_">Singleton</span><span class="params">()</span> &#123;&#125;</span><br><span class="line">    <span class="keyword">public</span> <span class="keyword">static</span> <span class="type">Singleton</span> <span class="title function_">get</span><span class="params">()</span> &#123;</span><br><span class="line">        <span class="keyword">if</span> (instance == <span class="literal">null</span>) &#123;                       <span class="comment">// 第一次检查：无锁快速返回</span></span><br><span class="line">            <span class="keyword">synchronized</span> (Singleton.class) &#123;</span><br><span class="line">                <span class="keyword">if</span> (instance == <span class="literal">null</span>) instance = <span class="keyword">new</span> <span class="title class_">Singleton</span>();  <span class="comment">// 第二次检查：只让一个线程创建</span></span><br><span class="line">            &#125;</span><br><span class="line">        &#125;</span><br><span class="line">        <span class="keyword">return</span> instance;</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br><span class="line"><span class="comment">// 【坑】为什么外层还要检查？因为无 volatile 语义时每次都要抢锁，性能不可接受</span></span><br><span class="line"><span class="comment">// 【坑】构造器私有 + 反射 setAccessible(true) 可破坏单例；防止：构造器里判断已存在则抛异常</span></span><br><span class="line"><span class="comment">// 【坑】序列化也会破坏单例：加 readResolve()</span></span><br><span class="line"><span class="comment">// 更推荐：枚举单例 或 静态 Holder（类初始化天然线程安全，且惰性）</span></span><br><span class="line"><span class="keyword">class</span> <span class="title class_">Holder</span> &#123; <span class="keyword">private</span> <span class="keyword">static</span> <span class="keyword">final</span> <span class="type">Singleton</span> <span class="variable">I</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">Singleton</span>(); &#125;</span><br></pre></td></tr></table></figure>
+
+<h2 id="3-volatile"><a href="#3-volatile" class="headerlink" title="3. volatile"></a>3. volatile</h2><h3 id="语义（两句话）"><a href="#语义（两句话）" class="headerlink" title="语义（两句话）"></a>语义（两句话）</h3><ol>
+<li><strong>可见性</strong>：写立即刷新到主内存（对 CPU 是 lock 前缀指令 -&gt; 写回缓存行 + 使其他核的该缓存行失效，MESI），读从主内存取。</li>
+<li><strong>有序性</strong>：禁止 volatile 读写与其前后的读写跨它重排序（编译器 + CPU 双向屏障）。</li>
+</ol>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">// 内存屏障插入规则（StoreStore 前 / StoreLoad 后 / LoadLoad+LoadStore 后）</span><br><span class="line">普通写</span><br><span class="line">StoreStore 屏障</span><br><span class="line">volatile 写</span><br><span class="line">StoreLoad 屏障        &lt;- 最贵的一条（x86 上是 lock 前缀，会刷 store buffer）</span><br><span class="line">volatile 读</span><br><span class="line">LoadLoad / LoadStore 屏障</span><br><span class="line">普通读</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<strong>volatile 不保证原子性</strong>：<code>count++</code> 是读-改-写三步，volatile 修饰后多线程仍然丢更新。</li>
+</ul>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">volatile</span> <span class="type">int</span> <span class="variable">count</span> <span class="operator">=</span> <span class="number">0</span>;</span><br><span class="line"><span class="comment">// 20 个线程各 ++ 1000 次 -&gt; 结果大概率 &lt; 20000</span></span><br><span class="line"><span class="comment">// 正确：AtomicInteger / LongAdder / synchronized / lock</span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<code>volatile</code> 数组只保证<strong>引用</strong>可见，不保证元素可见（<code>arr[0]=1</code> 不是 volatile 写）。</li>
+<li>【坑】happens-before 只能靠 volatile&#x2F;锁等”同步动作”建立，光靠 <code>if (flag) { ... }</code> 读到的可能是旧值；但也要注意<strong>读到的顺序</strong>问题：</li>
+</ul>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 经典：只 volatile 标志位不够，还需保证数据先写</span></span><br><span class="line"><span class="type">int</span> <span class="variable">data</span> <span class="operator">=</span> <span class="number">0</span>;</span><br><span class="line"><span class="keyword">volatile</span> <span class="type">boolean</span> <span class="variable">ready</span> <span class="operator">=</span> <span class="literal">false</span>;</span><br><span class="line"><span class="comment">// 写线程：data = 42; ready = true;      -&gt; StoreStore 保证 data 先于 ready 可见</span></span><br><span class="line"><span class="comment">// 读线程：if (ready) print(data);        -&gt; 读到 42</span></span><br><span class="line"><span class="comment">// 【坑】反过来 ready=true; data=42; 是不行的</span></span><br></pre></td></tr></table></figure>
+
+<h3 id="应用场景"><a href="#应用场景" class="headerlink" title="应用场景"></a>应用场景</h3><ul>
+<li>状态标志位（running、shutdown）。</li>
+<li>一次性安全发布（DCL、<code>volatile</code> 引用指向不可变对象）。</li>
+<li>独立观察（”心跳时间戳”这类只写不依赖读的值）。</li>
+<li><strong>不适用</strong>：任何需要”读旧值再计算新值”的场景。</li>
+</ul>
+<h2 id="4-synchronized"><a href="#4-synchronized" class="headerlink" title="4. synchronized"></a>4. synchronized</h2><h3 id="使用形式与锁对象（考点）"><a href="#使用形式与锁对象（考点）" class="headerlink" title="使用形式与锁对象（考点）"></a>使用形式与锁对象（考点）</h3><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">synchronized</span> (obj) &#123; &#125;            <span class="comment">// 锁 obj 的 monitor</span></span><br><span class="line"><span class="keyword">synchronized</span> <span class="type">void</span> <span class="title function_">m</span><span class="params">()</span> &#123; &#125;         <span class="comment">// 锁 this</span></span><br><span class="line"><span class="keyword">static</span> <span class="keyword">synchronized</span> <span class="type">void</span> <span class="title function_">sm</span><span class="params">()</span> &#123; &#125; <span class="comment">// 锁 Class 对象</span></span><br><span class="line"><span class="comment">// 【坑】锁 this / 锁 Class / 锁字符串常量 都有被外部同锁的风险 -&gt; 用 private static final Object LOCK = new Object()</span></span><br><span class="line"><span class="comment">// 【坑】synchronized (new Object()) 完全无效（每次新锁）</span></span><br><span class="line"><span class="comment">// 【坑】锁 Integer/Long 等包装类可能因缓存命中而意外共享锁；锁装箱对象是隐蔽 bug</span></span><br><span class="line"><span class="comment">// 【坑】自动拆箱后的 long 不能作锁（不是同一对象）</span></span><br></pre></td></tr></table></figure>
+
+<h3 id="底层"><a href="#底层" class="headerlink" title="底层"></a>底层</h3><ul>
+<li>代码块：<code>monitorenter</code> &#x2F; <code>monitorexit</code>（异常表保证有一个额外的 monitorexit）。</li>
+<li>方法：<code>ACC_SYNCHRONIZED</code> 标志，由 JVM 在调用时隐式获取 monitor。</li>
+<li><code>ObjectMonitor</code>（C++ 实现）字段：<code>_owner</code>、<code>_EntryList</code>（阻塞队列）、<code>_WaitSet</code>（wait 后的队列）、<code>_recursions</code>（重入计数）。</li>
+<li>重量级锁依赖操作系统的 mutex -&gt; 用户态&#x2F;内核态切换，开销大。</li>
+</ul>
+<h3 id="锁升级（JDK-6-优化，JDK-15-起偏向锁默认关闭并废弃）"><a href="#锁升级（JDK-6-优化，JDK-15-起偏向锁默认关闭并废弃）" class="headerlink" title="锁升级（JDK 6 优化，JDK 15 起偏向锁默认关闭并废弃）"></a>锁升级（JDK 6 优化，JDK 15 起偏向锁默认关闭并废弃）</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">无锁 -&gt; 偏向锁 -&gt; 轻量级锁 -&gt; 重量级锁   （只升不降，撤销/膨胀发生在竞争时）</span><br><span class="line"></span><br><span class="line">偏向锁：MarkWord 记录线程 ID，同一线程再进入只需比较 ID，零 CAS。</span><br><span class="line">        适用&quot;始终只有一个线程访问&quot;；JDK 15 JEP 374 默认禁用（撤销成本高、现代应用少有此模式）。</span><br><span class="line">轻量级锁：线程在自己栈帧里创建 Lock Record，用 CAS 把 MarkWord 替换为指向它的指针；</span><br><span class="line">        失败则自旋（自适应自旋 adaptive spinning）；自旋耗尽 -&gt; 膨胀为重量级锁。</span><br><span class="line">重量级锁：膨胀为 ObjectMonitor，未抢到锁的线程进入 EntryList 阻塞（park）。</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】锁消除（escape analysis）：方法内的 <code>StringBuffer</code>、局部 <code>Vector</code> 若未逃逸，JIT 直接去掉锁 -&gt; “为什么我加了锁性能却没变差&#x2F;没生效”。</li>
+<li>【坑】<code>wait()</code> 必须在持有锁的同步块内调用，且在 <strong>while 循环</strong>里检查条件（防止虚假唤醒 spurious wakeup）：</li>
+</ul>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">synchronized</span> (queue) &#123;</span><br><span class="line">    <span class="keyword">while</span> (queue.isEmpty()) queue.wait();   <span class="comment">// 【坑】用 if 会因虚假唤醒/被 notify 后条件又被别人改变</span></span><br><span class="line">    <span class="type">Object</span> <span class="variable">item</span> <span class="operator">=</span> queue.poll();</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<code>notify</code> vs <code>notifyAll</code>：<code>notify</code> 随机唤醒一个，若被唤醒的线程条件不满足而其它等待线程条件满足，会造成**信号丢失（lost signal）**导致永久等待。除非等待条件完全等价，否则一律 <code>notifyAll</code>。</li>
+<li>【坑】synchronized 不可中断：死锁或长时间持锁时 <code>interrupt()</code> 无效，只能靠 <code>LockSupport.park</code> &#x2F; <code>ReentrantLock.lockInterruptibly</code>。</li>
+</ul>
+<h2 id="5-CAS、原子类、LongAdder"><a href="#5-CAS、原子类、LongAdder" class="headerlink" title="5. CAS、原子类、LongAdder"></a>5. CAS、原子类、LongAdder</h2><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">AtomicInteger</span> <span class="variable">ai</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">AtomicInteger</span>();</span><br><span class="line">ai.incrementAndGet();                  <span class="comment">// 底层 lock cmpxchg（x86）+ 自旋（Unsafe/VarHandle）</span></span><br><span class="line">ai.compareAndSet(expect, update);</span><br><span class="line">ai.accumulateAndGet(<span class="number">1</span>, (old, x) -&gt; old + x);   <span class="comment">// JDK 8：带函数的原子更新</span></span><br><span class="line">ai.updateAndGet(v -&gt; v * <span class="number">2</span>);</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<strong>ABA 问题</strong>：CAS 只比期望值，中间的 A-&gt;B-&gt;A 变化被忽略。链表并发删除中会造成节点错链。解决：带版本号 <code>AtomicStampedReference</code>（int stamp）或 <code>AtomicMarkableReference</code>（boolean）。</li>
+<li>【坑】CAS 高竞争下的<strong>自旋开销</strong>：大量线程反复失败重试，CPU 打满。解决：<code>LongAdder</code> 分散热点。</li>
+</ul>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// LongAdder 结构：base (无竞争时直接 CAS) + Cell[] (竞争时按线程 hash 落到不同 Cell)</span></span><br><span class="line"><span class="comment">// sum() = base + 各 Cell 之和 —— 弱一致，不保证读取瞬间的精确性</span></span><br><span class="line"><span class="type">LongAdder</span> <span class="variable">adder</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">LongAdder</span>();</span><br><span class="line">adder.increment();</span><br><span class="line"><span class="type">long</span> <span class="variable">v</span> <span class="operator">=</span> adder.sum();     <span class="comment">// 空间换时间：适合&quot;写多读少&quot;的统计计数</span></span><br><span class="line"><span class="comment">// 【坑】需要&quot;读到再更新&quot;的语义（如扣库存判断余额）时不能用 LongAdder，它没有 CAS/原子判断</span></span><br><span class="line"><span class="comment">// 【坑】LongAdder 的 sumWeak() 更快但不保证一致性</span></span><br><span class="line"><span class="comment">// 选型：冲突少/需要精确 -&gt; AtomicLong；高并发计数 -&gt; LongAdder；分布式 -&gt; Redis INCR / 数据库乐观锁</span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<code>AtomicReference</code> 的字段用 <code>volatile</code> 保证可见性；<code>Atomic*FieldUpdater</code>（<code>AtomicIntegerFieldUpdater</code>）可在不改变对象结构的情况下原子更新某个 <code>volatile</code> 字段（Netty 引用计数用它省内存），但要求字段是 volatile、非 static、可访问 -&gt; 跨类会被 <code>SecurityException</code> 限制（JDK 9+ 模块限制更严）。</li>
+</ul>
+<h2 id="6-AQS-与-ReentrantLock"><a href="#6-AQS-与-ReentrantLock" class="headerlink" title="6. AQS 与 ReentrantLock"></a>6. AQS 与 ReentrantLock</h2><h3 id="AQS-骨架"><a href="#AQS-骨架" class="headerlink" title="AQS 骨架"></a>AQS 骨架</h3><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 核心：volatile int state + CLH 变体的双向等待队列</span></span><br><span class="line"><span class="keyword">private</span> <span class="keyword">transient</span> <span class="keyword">volatile</span> <span class="type">int</span> state;</span><br><span class="line"><span class="keyword">private</span> <span class="keyword">transient</span> Node head, tail;</span><br><span class="line"><span class="comment">// 模板方法：子类实现 tryAcquire / tryRelease（独占）或 doAcquireShared（共享）</span></span><br><span class="line"><span class="comment">// 排队逻辑由 AQS 统一负责：CAS 入队 -&gt; 前驱是 head 则尝试获取 -&gt; 否则 park</span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>独占模式：<code>ReentrantLock</code>、<code>ReentrantReadWriteLock.WriteLock</code>、<code>Semaphore(1)</code>。</li>
+<li>共享模式：<code>CountDownLatch</code>、<code>Semaphore</code>、<code>ReentrantReadWriteLock.ReadLock</code>。</li>
+<li>公平 vs 非公平：<code>NonfairSync.lock()</code> 先 <code>cas(0-&gt;1)</code> 直接抢（<strong>插队</strong>），失败才入队；公平版一律检查 <code>hasQueuedPredecessors()</code>。非公平吞吐更高（避免线程切换与唤醒延迟），但可能饥饿。</li>
+<li>【坑】非公平锁下，一个刚到达的线程可能反复抢在已 park 的线程前面 -&gt; 老线程长时间等待（不会真正饥饿死，因为入队后前驱是 head 时会拿到）。</li>
+</ul>
+<h3 id="ReentrantLock-vs-synchronized"><a href="#ReentrantLock-vs-synchronized" class="headerlink" title="ReentrantLock vs synchronized"></a>ReentrantLock vs synchronized</h3><table>
+<thead>
+<tr>
+<th></th>
+<th>synchronized</th>
+<th>ReentrantLock</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>获取&#x2F;释放</td>
+<td>自动</td>
+<td>手动 <code>lock/unlock</code>（<strong>必须 finally</strong>）</td>
+</tr>
+<tr>
+<td>可中断</td>
+<td>否</td>
+<td><code>lockInterruptibly()</code></td>
+</tr>
+<tr>
+<td>超时</td>
+<td>否</td>
+<td><code>tryLock(timeout)</code></td>
+</tr>
+<tr>
+<td>公平锁</td>
+<td>否</td>
+<td>可选</td>
+</tr>
+<tr>
+<td>多条件队列</td>
+<td>单一 wait set</td>
+<td>多个 <code>Condition</code>（精细唤醒）</td>
+</tr>
+<tr>
+<td>性能</td>
+<td>JDK 6 后接近（锁升级）</td>
+<td>高竞争下更可控</td>
+</tr>
+<tr>
+<td>调试</td>
+<td>死锁易被检测（<code>findDeadlock</code>）</td>
+<td>需自己在 jstack 看</td>
+</tr>
+</tbody></table>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">Lock</span> <span class="variable">lock</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">ReentrantLock</span>(<span class="literal">true</span>);</span><br><span class="line">lock.lock();</span><br><span class="line"><span class="keyword">try</span> &#123; <span class="comment">/* 业务 */</span> &#125; <span class="keyword">finally</span> &#123; lock.unlock(); &#125;   <span class="comment">// 【坑】漏掉 finally -&gt; 死锁；漏掉 unlock 的另一个坑是异常路径</span></span><br><span class="line"><span class="comment">// 【坑】在 try 内部 lock()：若 lock 之前抛异常，finally 里的 unlock 会抛 IllegalMonitorStateException</span></span><br><span class="line"><span class="comment">//      正确顺序：lock 在 try 之外</span></span><br><span class="line"><span class="comment">// 【坑】重入次数不匹配：lock 两次只 unlock 一次 -&gt; 锁未释放（tryLock 里尤其常见）</span></span><br><span class="line"><span class="comment">// 【坑】可重入判断依赖&quot;持有线程 == 当前线程&quot;，跨线程传递锁（把 Lock 传到别的线程 unlock）会抛异常</span></span><br></pre></td></tr></table></figure>
+
+<h3 id="Condition-的正确用法（有界缓冲区）"><a href="#Condition-的正确用法（有界缓冲区）" class="headerlink" title="Condition 的正确用法（有界缓冲区）"></a>Condition 的正确用法（有界缓冲区）</h3><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">class</span> <span class="title class_">BoundedQueue</span>&lt;T&gt; &#123;</span><br><span class="line">    <span class="keyword">private</span> <span class="keyword">final</span> <span class="type">Deque</span>&lt;T&gt; <span class="variable">q</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">ArrayDeque</span>&lt;&gt;();</span><br><span class="line">    <span class="keyword">private</span> <span class="keyword">final</span> <span class="type">Lock</span> <span class="variable">lock</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">ReentrantLock</span>();</span><br><span class="line">    <span class="keyword">private</span> <span class="keyword">final</span> <span class="type">Condition</span> <span class="variable">notFull</span> <span class="operator">=</span> lock.newCondition();</span><br><span class="line">    <span class="keyword">private</span> <span class="keyword">final</span> <span class="type">Condition</span> <span class="variable">notEmpty</span> <span class="operator">=</span> lock.newCondition();</span><br><span class="line">    <span class="keyword">private</span> <span class="keyword">final</span> <span class="type">int</span> cap;</span><br><span class="line">    <span class="type">void</span> <span class="title function_">put</span><span class="params">(T e)</span> <span class="keyword">throws</span> InterruptedException &#123;</span><br><span class="line">        lock.lockInterruptibly();</span><br><span class="line">        <span class="keyword">try</span> &#123;</span><br><span class="line">            <span class="keyword">while</span> (q.size() == cap) notFull.await();   <span class="comment">// while 防虚假唤醒</span></span><br><span class="line">            q.addLast(e);</span><br><span class="line">            notEmpty.signal();                          <span class="comment">// 只唤醒消费者，比 notifyAll 省</span></span><br><span class="line">        &#125; <span class="keyword">finally</span> &#123; lock.unlock(); &#125;</span><br><span class="line">    &#125;</span><br><span class="line">    <span class="type">T</span> <span class="title function_">take</span><span class="params">()</span> <span class="keyword">throws</span> InterruptedException &#123;</span><br><span class="line">        lock.lockInterruptibly();</span><br><span class="line">        <span class="keyword">try</span> &#123;</span><br><span class="line">            <span class="keyword">while</span> (q.isEmpty()) notEmpty.await();</span><br><span class="line">            <span class="type">T</span> <span class="variable">e</span> <span class="operator">=</span> q.removeFirst();</span><br><span class="line">            notFull.signal();</span><br><span class="line">            <span class="keyword">return</span> e;</span><br><span class="line">        &#125; <span class="keyword">finally</span> &#123; lock.unlock(); &#125;</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<h3 id="ReadWriteLock-StampedLock"><a href="#ReadWriteLock-StampedLock" class="headerlink" title="ReadWriteLock &#x2F; StampedLock"></a>ReadWriteLock &#x2F; StampedLock</h3><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">ReadWriteLock</span> <span class="variable">rw</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">ReentrantReadWriteLock</span>();</span><br><span class="line">rw.readLock().lock();   <span class="comment">// 读读并发，读时禁止写</span></span><br><span class="line">rw.writeLock().lock();  <span class="comment">// 写独占</span></span><br><span class="line"><span class="comment">// 【坑】锁降级允许（写锁 -&gt; 读锁），【锁升级不允许】（读锁 -&gt; 写锁 会死锁！必须先释放读锁）</span></span><br><span class="line"><span class="comment">// 【坑】读线程数上限是 (1&lt;&lt;16)-1，超过抛 Error；写锁可重入但持有写锁时获取读锁属于降级，安全</span></span><br><span class="line"><span class="comment">// 【坑】公平模式下，读锁会排队等待已到达的写锁（避免写饥饿），但吞吐下降</span></span><br><span class="line"><span class="comment">// 【坑】读写锁在&quot;写很少但读也不长&quot;的场景下反而不如直接用 ReentrantLock（维护 state 拆分开销）</span></span><br><span class="line"></span><br><span class="line">StampedLock（JDK <span class="number">9</span>+）：乐观读，读不加锁，写完用 validate 校验</span><br><span class="line"><span class="type">long</span> <span class="variable">stamp</span> <span class="operator">=</span> sl.tryOptimisticRead();     <span class="comment">// 只返回版本号</span></span><br><span class="line"><span class="type">int</span> <span class="variable">x</span> <span class="operator">=</span> <span class="built_in">this</span>.x, y = <span class="built_in">this</span>.y;              <span class="comment">// 读快照</span></span><br><span class="line"><span class="keyword">if</span> (!sl.validate(stamp)) &#123;               <span class="comment">// 期间有写 -&gt; 升级为悲观读锁重读</span></span><br><span class="line">    stamp = sl.readLock();</span><br><span class="line">    <span class="keyword">try</span> &#123; x = <span class="built_in">this</span>.x; y = <span class="built_in">this</span>.y; &#125; <span class="keyword">finally</span> &#123; sl.unlockRead(stamp); &#125;</span><br><span class="line">&#125;</span><br><span class="line"><span class="comment">// 【坑】乐观读读到的可能是&quot;部分新部分旧&quot;的撕裂状态 -&gt; 只有字段间无一致性约束时才可用</span></span><br><span class="line"><span class="comment">// 【坑】StampedLock 不可重入！同一线程重复 acquire 会自锁死；也不支持 Condition</span></span><br></pre></td></tr></table></figure>
+
+<h2 id="7-死锁"><a href="#7-死锁" class="headerlink" title="7. 死锁"></a>7. 死锁</h2><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 四个必要条件：互斥、持有并等待、不可剥夺、循环等待</span></span><br><span class="line"><span class="comment">// 破坏任一即可，实践中最常用：&quot;全局一致的加锁顺序&quot; + &quot;tryLock 超时&quot;</span></span><br></pre></td></tr></table></figure>
+
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 排查：</span></span><br><span class="line">jstack &lt;pid&gt; | grep -A <span class="number">20</span> <span class="string">&quot;Found one Java-level deadlock&quot;</span></span><br><span class="line"><span class="comment">// Arthas: thread -b      （直接找阻塞其他线程的线程）</span></span><br><span class="line"><span class="comment">// 代码防御：</span></span><br><span class="line"><span class="keyword">if</span> (lockA.tryLock(<span class="number">1</span>, TimeUnit.SECONDS)) &#123;</span><br><span class="line">    <span class="keyword">try</span> &#123; <span class="keyword">if</span> (lockB.tryLock(<span class="number">1</span>, TimeUnit.SECONDS)) &#123; ... &#125; &#125;</span><br><span class="line">    <span class="keyword">finally</span> &#123; ... &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<strong>隐藏死锁</strong>：<code>synchronized</code> 里调用外部服务&#x2F;DB&#x2F;日志（同步 appender）；两个线程分别持有 A&#x2F;B 并互相 <code>join</code>；线程池”任务里提交任务并等待结果”导致<strong>池级死锁</strong>（父任务占满线程，子任务永远排队）——这个比经典 AB-BA 更常见，务必准备好例子。</li>
+<li>【坑】数据库行锁死锁（MySQL）与 Java 锁死锁是不同层面的问题，但表现都是”接口 hang 住”，排查时要一起看 <code>SHOW ENGINE INNODB STATUS</code>。</li>
+</ul>
+<h2 id="8-安全发布与不可变对象"><a href="#8-安全发布与不可变对象" class="headerlink" title="8. 安全发布与不可变对象"></a>8. 安全发布与不可变对象</h2><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 安全发布的四种方式：</span></span><br><span class="line"><span class="comment">// 1) 在静态初始化器中初始化  2) volatile 字段  3) final 字段（正确构造，this 未逃逸）</span></span><br><span class="line"><span class="comment">// 4) 用锁保护（正常访问都在同一把锁内）</span></span><br><span class="line"></span><br><span class="line"><span class="comment">// 正确的不可变类</span></span><br><span class="line"><span class="keyword">public</span> <span class="keyword">final</span> <span class="keyword">class</span> <span class="title class_">Money</span> &#123;                      <span class="comment">// final 防子类破坏</span></span><br><span class="line">    <span class="keyword">private</span> <span class="keyword">final</span> <span class="type">long</span> cents;                   <span class="comment">// final -&gt; 自由线程安全（安全发布 + 冻结语义）</span></span><br><span class="line">    <span class="type">public</span> <span class="title function_">Money</span><span class="params">(<span class="type">long</span> c)</span> &#123; <span class="built_in">this</span>.cents = c; &#125;</span><br><span class="line">    <span class="keyword">public</span> <span class="type">Money</span> <span class="title function_">add</span><span class="params">(Money o)</span> &#123; <span class="keyword">return</span> <span class="keyword">new</span> <span class="title class_">Money</span>(cents + o.cents); &#125;  <span class="comment">// 返回新对象</span></span><br><span class="line">&#125;</span><br><span class="line"><span class="comment">// 【坑】final 字段的&quot;冻结&quot;语义要求构造期间 this 不逃逸：</span></span><br><span class="line"><span class="comment">//      构造器里 this 传给监听器/方法 -&gt; 其他线程可能读到未完全初始化的 final 字段</span></span><br></pre></td></tr></table></figure>
+
+<h2 id="9-高频追问清单"><a href="#9-高频追问清单" class="headerlink" title="9. 高频追问清单"></a>9. 高频追问清单</h2><ol>
+<li>happens-before 列举并解释。重排序有哪三种来源（编译器&#x2F;CPU&#x2F;内存系统）？</li>
+<li>volatile 的底层实现（内存屏障、lock 前缀、MESI）？为什么它能保证可见性但不能保证原子性？</li>
+<li>DCL 为什么需要 volatile？不加会出现什么具体现象？</li>
+<li>synchronized 锁升级全过程，每级的 MarkWord 长什么样？偏向锁为什么被废弃？</li>
+<li>重量级锁为什么慢？自适应自旋解决什么？</li>
+<li>CAS 的三大问题（ABA、自旋开销、只能保证单变量原子性）与解决方案。</li>
+<li>AQS 的 state + 队列如何组织？公平与非公平的实现差异？</li>
+<li>ReentrantLock 相比 synchronized 多了什么能力？什么场景必须用它？</li>
+<li>wait&#x2F;notify 为什么必须在 synchronized 内？为什么用 while 判断？</li>
+<li>读写锁的锁降级为什么允许、锁升级为什么死锁？StampedLock 的乐观读风险？</li>
+<li>说一个你实际遇到过的死锁&#x2F;并发 bug 及定位过程（准备 STAR 故事）。</li>
+</ol>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/%E5%B9%B6%E5%8F%91%E7%BC%96%E7%A8%8B/" rel="tag"># 并发编程</a>
+              <a href="/tags/Java/" rel="tag"># Java</a>
+              <a href="/tags/%E9%9D%A2%E8%AF%95/" rel="tag"># 面试</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/java/interview/04-jvm/" rel="prev" title="Java 面试 04：JVM 内存结构、类加载、GC 与调优">
+                  <i class="fa fa-angle-left"></i> Java 面试 04：JVM 内存结构、类加载、GC 与调优
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/java/interview/06-concurrency-threadpool-utils/" rel="next" title="Java 面试 06：并发（下）线程池与工具类">
+                  Java 面试 06：并发（下）线程池与工具类 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">my</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+    <span title="站点总字数">4.5m</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+    <span title="站点阅读时长">67:52</span>
+  </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+</body>
+</html>

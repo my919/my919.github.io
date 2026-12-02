@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"my919.github.io","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="08 MySQL（InnoDB）：索引、事务、锁、优化1. 架构与存储引擎123连接器 -&gt; 缓存(8.0 已移除 query cache) -&gt; 分析器(语法&#x2F;语义) -&gt; 优化器(选索引&#x2F;JOIN 顺序) -&gt; 执行器(权限+调用引擎接口)InnoDB: 聚簇索引、行锁、MVCC、change buffer、doublewrite buffer、redo&#x2F;undoMem">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Java 面试 08：MySQL（InnoDB）索引、事务与锁">
+<meta property="og:url" content="https://my919.github.io/java/interview/08-mysql/index.html">
+<meta property="og:site_name" content="my">
+<meta property="og:description" content="08 MySQL（InnoDB）：索引、事务、锁、优化1. 架构与存储引擎123连接器 -&gt; 缓存(8.0 已移除 query cache) -&gt; 分析器(语法&#x2F;语义) -&gt; 优化器(选索引&#x2F;JOIN 顺序) -&gt; 执行器(权限+调用引擎接口)InnoDB: 聚簇索引、行锁、MVCC、change buffer、doublewrite buffer、redo&#x2F;undoMem">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-02T02:08:00.000Z">
+<meta property="article:modified_time" content="2026-12-02T14:08:52.127Z">
+<meta property="article:author" content="my">
+<meta property="article:tag" content="Java">
+<meta property="article:tag" content="MySQL">
+<meta property="article:tag" content="面试">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://my919.github.io/java/interview/08-mysql/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://my919.github.io/java/interview/08-mysql/","path":"java/interview/08-mysql/","title":"Java 面试 08：MySQL（InnoDB）索引、事务与锁"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>Java 面试 08：MySQL（InnoDB）索引、事务与锁 | my</title>
+  
+
+
+
+
+
+
+
+
+  
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hexo-generator-searchdb/1.5.0/search.js" integrity="sha256-xFC6PJ82SL9b3WkGjFavNiA9gm5z6UBxWPiu4CYjptg=" crossorigin="anonymous" defer></script>
+<script src="/js/third-party/search/local-search.js" defer></script>
+
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+
+
+
+  
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><script class="next-config" data-name="mathjax" type="application/json">{"enable":true,"tags":"ams","display_overflow":"scroll","js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-mml-chtml.js","integrity":"sha256-ihPtDDm7pTmSF9ViEsItlvsrBTsNkz0MOXMchzOwCQw="}}</script>
+<script src="/js/third-party/math/mathjax.js" defer></script>
+
+
+<style>
+.links-of-author-item a[href*="gitee.com"] i {
+  display: inline-block;
+  width: 1.25em;
+  height: 1.25em;
+  background: #C71D23;
+  border-radius: 3px;
+  position: relative;
+  vertical-align: middle;
+  line-height: 1.25em;
+  text-align: center;
+  font-size: 0.75em;
+  color: #fff;
+  font-weight: bold;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.links-of-author-item a[href*="gitee.com"] i::before {
+  content: "G";
+}
+.links-of-author-item a[href*="gitee.com"] i > * {
+  display: none;
+}
+</style>
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+<style>mjx-container[jax="SVG"] {
+  direction: ltr;
+}
+
+mjx-container[jax="SVG"] > svg {
+  overflow: visible;
+}
+
+mjx-container[jax="SVG"][display="true"] {
+  display: block;
+  text-align: center;
+  margin: 1em 0;
+}
+
+mjx-container[jax="SVG"][justify="left"] {
+  text-align: left;
+}
+
+mjx-container[jax="SVG"][justify="right"] {
+  text-align: right;
+}
+
+g[data-mml-node="merror"] > g {
+  fill: red;
+  stroke: red;
+}
+
+g[data-mml-node="merror"] > rect[data-background] {
+  fill: yellow;
+  stroke: none;
+}
+
+g[data-mml-node="mtable"] > line[data-line] {
+  stroke-width: 70px;
+  fill: none;
+}
+
+g[data-mml-node="mtable"] > rect[data-frame] {
+  stroke-width: 70px;
+  fill: none;
+}
+
+g[data-mml-node="mtable"] > .mjx-dashed {
+  stroke-dasharray: 140;
+}
+
+g[data-mml-node="mtable"] > .mjx-dotted {
+  stroke-linecap: round;
+  stroke-dasharray: 0,140;
+}
+
+g[data-mml-node="mtable"] > svg {
+  overflow: visible;
+}
+
+[jax="SVG"] mjx-tool {
+  display: inline-block;
+  position: relative;
+  width: 0;
+  height: 0;
+}
+
+[jax="SVG"] mjx-tool > mjx-tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+mjx-tool > mjx-tip {
+  display: inline-block;
+  padding: .2em;
+  border: 1px solid #888;
+  font-size: 70%;
+  background-color: #F8F8F8;
+  color: black;
+  box-shadow: 2px 2px 5px #AAAAAA;
+}
+
+g[data-mml-node="maction"][data-toggle] {
+  cursor: pointer;
+}
+
+mjx-status {
+  display: block;
+  position: fixed;
+  left: 1em;
+  bottom: 1em;
+  min-width: 25%;
+  padding: .2em .4em;
+  border: 1px solid #888;
+  font-size: 90%;
+  background-color: #F8F8F8;
+  color: black;
+}
+
+foreignObject[data-mjx-xml] {
+  font-family: initial;
+  line-height: normal;
+  overflow: visible;
+}
+
+.MathJax path {
+  stroke-width: 3;
+}
+
+mjx-container[display="true"] {
+  overflow: auto hidden;
+}
+
+mjx-container[display="true"] + br {
+  display: none;
+}
+</style></head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">my</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索引擎" role="button">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>标签</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>分类</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>归档</a></li><li class="menu-item menu-item-project"><a href="/project/" rel="section"><i class="fa fa-briefcase fa-fw"></i>项目</a></li><li class="menu-item menu-item-service"><a href="/service/" rel="section"><i class="fa fa-server fa-fw"></i>服务</a></li><li class="menu-item menu-item-springboot"><a href="/springboot/" rel="section"><i class="fa fa-leaf fa-fw"></i>SpringBoot</a></li><li class="menu-item menu-item-springcloudalibaba"><a href="/springcloudalibaba/" rel="section"><i class="fa fa-cloud fa-fw"></i>SpringCloudAlibaba</a></li><li class="menu-item menu-item-database"><a href="/database/" rel="section"><i class="fa fa-database fa-fw"></i>数据库</a></li><li class="menu-item menu-item-distributed"><a href="/distributed/" rel="section"><i class="fa fa-project-diagram fa-fw"></i>分布式</a></li><li class="menu-item menu-item-python"><a href="/python/" rel="section"><i class="fab fa-python fa-fw"></i>Python</a></li><li class="menu-item menu-item-java"><a href="/java/" rel="section"><i class="fab fa-java fa-fw"></i>Java</a></li><li class="menu-item menu-item-linux"><a href="/linux/" rel="section"><i class="fab fa-linux fa-fw"></i>Linux</a></li><li class="menu-item menu-item-redis"><a href="/redis/" rel="section"><i class="fa fa-bolt fa-fw"></i>Redis 缓存</a></li><li class="menu-item menu-item-golang"><a href="/golang/" rel="section"><i class="fa fa-code fa-fw"></i>Go 语言</a></li><li class="menu-item menu-item-jvm"><a href="/jvm/" rel="section"><i class="fa fa-coffee fa-fw"></i>JVM</a></li><li class="menu-item menu-item-c"><a href="/c/" rel="section"><i class="fa fa-file-code fa-fw"></i>C 语言</a></li><li class="menu-item menu-item-rust"><a href="/rust/" rel="section"><i class="fa fa-cog fa-fw"></i>Rust 语言</a></li><li class="menu-item menu-item-nodejs"><a href="/nodejs/" rel="section"><i class="fab fa-node-js fa-fw"></i>Node.js 全栈</a></li><li class="menu-item menu-item-algorithm"><a href="/algorithm/" rel="section"><i class="fa fa-code-branch fa-fw"></i>数据结构与算法</a></li><li class="menu-item menu-item-linear-algebra"><a href="/linear-algebra/" rel="section"><i class="fa fa-square-root-alt fa-fw"></i>MIT 线性代数</a></li><li class="menu-item menu-item-advanced-math"><a href="/advanced-math/" rel="section"><i class="fa fa-calculator fa-fw"></i>高等数学</a></li><li class="menu-item menu-item-concurrency"><a href="/concurrency/" rel="section"><i class="fa fa-random fa-fw"></i>并发编程</a></li><li class="menu-item menu-item-network"><a href="/network/" rel="section"><i class="fa fa-network-wired fa-fw"></i>计算机网络</a></li><li class="menu-item menu-item-realtime"><a href="/realtime/" rel="section"><i class="fa fa-broadcast-tower fa-fw"></i>实时通信</a></li><li class="menu-item menu-item-api"><a href="/api/" rel="section"><i class="fa fa-code fa-fw"></i>API 与接口</a></li><li class="menu-item menu-item-netty"><a href="/netty/" rel="section"><i class="fa fa-plug fa-fw"></i>Netty</a></li><li class="menu-item menu-item-mq"><a href="/mq/" rel="section"><i class="fa fa-exchange fa-fw"></i>消息队列</a></li><li class="menu-item menu-item-mysql"><a href="/mysql/" rel="section"><i class="fa fa-database fa-fw"></i>MySQL 深入</a></li><li class="menu-item menu-item-dal"><a href="/dal/" rel="section"><i class="fa fa-layer-group fa-fw"></i>数据访问层</a></li><li class="menu-item menu-item-search"><a href="/search/" rel="section"><i class="fa fa-search fa-fw"></i>搜索引擎</a></li><li class="menu-item menu-item-datascience"><a href="/datascience/" rel="section"><i class="fa fa-chart-bar fa-fw"></i>数据工程</a></li><li class="menu-item menu-item-design"><a href="/design/" rel="section"><i class="fa fa-cubes fa-fw"></i>设计模式</a></li><li class="menu-item menu-item-architecture"><a href="/architecture/" rel="section"><i class="fa fa-drafting-compass fa-fw"></i>系统架构</a></li><li class="menu-item menu-item-blockchain"><a href="/blockchain/" rel="section"><i class="fa fa-link fa-fw"></i>区块链</a></li><li class="menu-item menu-item-codereview"><a href="/codereview/" rel="section"><i class="fa fa-search fa-fw"></i>工程规范与代码质量</a></li><li class="menu-item menu-item-test"><a href="/test/" rel="section"><i class="fa fa-vial fa-fw"></i>自动化测试</a></li><li class="menu-item menu-item-docker"><a href="/docker/" rel="section"><i class="fab fa-docker fa-fw"></i>Docker 容器化</a></li><li class="menu-item menu-item-kubernetes"><a href="/kubernetes/" rel="section"><i class="fa fa-dharmachakra fa-fw"></i>云原生与 Kubernetes</a></li><li class="menu-item menu-item-devops"><a href="/devops/" rel="section"><i class="fa fa-infinity fa-fw"></i>DevOps 与平台工程</a></li><li class="menu-item menu-item-nginx"><a href="/nginx/" rel="section"><i class="fa fa-balance-scale fa-fw"></i>Nginx</a></li><li class="menu-item menu-item-observability"><a href="/observability/" rel="section"><i class="fa fa-chart-line fa-fw"></i>可观测与稳定性</a></li><li class="menu-item menu-item-performance"><a href="/performance/" rel="section"><i class="fa fa-tachometer-alt fa-fw"></i>性能优化</a></li><li class="menu-item menu-item-security"><a href="/security/" rel="section"><i class="fa fa-shield-alt fa-fw"></i>安全</a></li><li class="menu-item menu-item-tool"><a href="/tool/" rel="section"><i class="fa fa-tools fa-fw"></i>工具与效率</a></li><li class="menu-item menu-item-frontend"><a href="/frontend/" rel="section"><i class="fa fa-desktop fa-fw"></i>前端与移动端</a></li><li class="menu-item menu-item-vue"><a href="/vue/" rel="section"><i class="fab fa-vuejs fa-fw"></i>Vue</a></li><li class="menu-item menu-item-ai"><a href="/ai/" rel="section"><i class="fa fa-robot fa-fw"></i>人工智能</a></li><li class="menu-item menu-item-ai-engineering"><a href="/ai-engineering/" rel="section"><i class="fa fa-brain fa-fw"></i>AI 工程化</a></li><li class="menu-item menu-item-embedded"><a href="/embedded/" rel="section"><i class="fa fa-microchip fa-fw"></i>嵌入式与机器人</a></li><li class="menu-item menu-item-opencv"><a href="/opencv/" rel="section"><i class="fa fa-eye fa-fw"></i>OpenCV</a></li><li class="menu-item menu-item-video"><a href="/video/" rel="section"><i class="fa fa-video fa-fw"></i>音视频</a></li><li class="menu-item menu-item-management"><a href="/management/" rel="section"><i class="fa fa-users fa-fw"></i>职业与管理</a></li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>搜索引擎
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+      <div class="search-header">
+        <span class="search-icon">
+          <i class="fa fa-search"></i>
+        </span>
+        <div class="search-input-container">
+          <input autocomplete="off" autocapitalize="off" maxlength="80"
+                placeholder="搜索..." spellcheck="false"
+                type="search" class="search-input">
+        </div>
+        <span class="popup-btn-close" role="button">
+          <i class="fa fa-times-circle"></i>
+        </span>
+      </div>
+      <div class="search-result-container">
+        <div class="search-result-icon">
+          <i class="fa fa-spinner fa-pulse fa-5x"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-1"><a class="nav-link" href="#08-MySQL%EF%BC%88InnoDB%EF%BC%89%EF%BC%9A%E7%B4%A2%E5%BC%95%E3%80%81%E4%BA%8B%E5%8A%A1%E3%80%81%E9%94%81%E3%80%81%E4%BC%98%E5%8C%96"><span class="nav-number">1.</span> <span class="nav-text">08 MySQL（InnoDB）：索引、事务、锁、优化</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E6%9E%B6%E6%9E%84%E4%B8%8E%E5%AD%98%E5%82%A8%E5%BC%95%E6%93%8E"><span class="nav-number">1.1.</span> <span class="nav-text">1. 架构与存储引擎</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E7%B4%A2%E5%BC%95"><span class="nav-number">1.2.</span> <span class="nav-text">2. 索引</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-B-%E6%A0%91%E4%B8%BA%E4%BB%80%E4%B9%88"><span class="nav-number">1.2.1.</span> <span class="nav-text">2.1 B+ 树为什么</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-2-%E8%81%9A%E7%B0%87-vs-%E4%BA%8C%E7%BA%A7%E7%B4%A2%E5%BC%95"><span class="nav-number">1.2.2.</span> <span class="nav-text">2.2 聚簇 vs 二级索引</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-3-%E6%9C%80%E5%B7%A6%E5%89%8D%E7%BC%80%EF%BC%88%E6%9C%80%E9%AB%98%E9%A2%91%EF%BC%89"><span class="nav-number">1.2.3.</span> <span class="nav-text">2.3 最左前缀（最高频）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-4-%E7%B4%A2%E5%BC%95%E5%A4%B1%E6%95%88%E5%9C%BA%E6%99%AF%EF%BC%88%E8%83%8C%E7%86%9F-%E8%AF%B4%E5%8E%9F%E5%9B%A0%EF%BC%89"><span class="nav-number">1.2.4.</span> <span class="nav-text">2.4 索引失效场景（背熟 + 说原因）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-5-%E5%89%8D%E7%BC%80%E7%B4%A2%E5%BC%95%E4%B8%8E%E7%94%9F%E6%88%90%E5%88%97"><span class="nav-number">1.2.5.</span> <span class="nav-text">2.5 前缀索引与生成列</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-%E4%BA%8B%E5%8A%A1%E4%B8%8E-MVCC"><span class="nav-number">1.3.</span> <span class="nav-text">3. 事务与 MVCC</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-ACID-%E7%9A%84%E5%AE%9E%E7%8E%B0"><span class="nav-number">1.3.1.</span> <span class="nav-text">3.1 ACID 的实现</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-redo-undo-binlog"><span class="nav-number">1.3.2.</span> <span class="nav-text">3.2 redo &#x2F; undo &#x2F; binlog</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-3-MVCC%EF%BC%88%E5%BF%85%E8%80%83%EF%BC%89"><span class="nav-number">1.3.3.</span> <span class="nav-text">3.3 MVCC（必考）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E9%94%81"><span class="nav-number">1.4.</span> <span class="nav-text">4. 锁</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%AD%BB%E9%94%81%E6%8E%92%E6%9F%A5"><span class="nav-number">1.4.1.</span> <span class="nav-text">死锁排查</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E6%85%A2%E6%9F%A5%E8%AF%A2%E4%B8%8E%E4%BC%98%E5%8C%96"><span class="nav-number">1.5.</span> <span class="nav-text">5. 慢查询与优化</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-EXPLAIN-%E5%85%B3%E9%94%AE%E5%AD%97%E6%AE%B5"><span class="nav-number">1.5.1.</span> <span class="nav-text">5.1 EXPLAIN 关键字段</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-2-%E6%B7%B1%E5%88%86%E9%A1%B5%EF%BC%88%E5%BF%85%E8%80%83%EF%BC%89"><span class="nav-number">1.5.2.</span> <span class="nav-text">5.2 深分页（必考）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-3-%E5%85%B6%E4%BB%96%E9%AB%98%E9%A2%91%E4%BC%98%E5%8C%96"><span class="nav-number">1.5.3.</span> <span class="nav-text">5.3 其他高频优化</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E9%AB%98%E5%8F%AF%E7%94%A8%E4%B8%8E%E5%88%86%E5%BA%93%E5%88%86%E8%A1%A8%EF%BC%88%E9%97%AE%E7%AD%94%E5%9E%8B%EF%BC%89"><span class="nav-number">1.6.</span> <span class="nav-text">6. 高可用与分库分表（问答型）</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E9%AB%98%E9%A2%91%E8%BF%BD%E9%97%AE%E6%B8%85%E5%8D%95"><span class="nav-number">1.7.</span> <span class="nav-text">7. 高频追问清单</span></a></li></ol></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">my</p>
+  <div class="site-description" itemprop="description"></div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">485</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">49</span>
+        <span class="site-state-item-name">分类</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">132</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author animated">
+      <span class="links-of-author-item">
+        <a href="https://github.com/my919" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;my919" rel="noopener me" target="_blank"><i class="fab fa-github fa-fw"></i>GitHub</a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="https://gitee.com/my919" title="Gitee → https:&#x2F;&#x2F;gitee.com&#x2F;my919" rel="noopener me" target="_blank"><i class="fab fa-gitee fa-fw"></i>Gitee</a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="mailto:yeal166@163.com" title="E-Mail → mailto:yeal166@163.com" rel="noopener me" target="_blank"><i class="fa fa-envelope fa-fw"></i>E-Mail</a>
+      </span>
+  </div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://my919.github.io/java/interview/08-mysql/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="my">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="my">
+      <meta itemprop="description" content="">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="Java 面试 08：MySQL（InnoDB）索引、事务与锁 | my">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          Java 面试 08：MySQL（InnoDB）索引、事务与锁
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+      
+
+      <time title="创建时间：2026-12-02 10:08:00 / 修改时间：22:08:52" itemprop="dateCreated datePublished" datetime="2026-12-02T10:08:00+08:00">2026-12-02</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">分类于</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/Java/" itemprop="url" rel="index"><span itemprop="name">Java</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>7.1k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>6 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><h1 id="08-MySQL（InnoDB）：索引、事务、锁、优化"><a href="#08-MySQL（InnoDB）：索引、事务、锁、优化" class="headerlink" title="08 MySQL（InnoDB）：索引、事务、锁、优化"></a>08 MySQL（InnoDB）：索引、事务、锁、优化</h1><h2 id="1-架构与存储引擎"><a href="#1-架构与存储引擎" class="headerlink" title="1. 架构与存储引擎"></a>1. 架构与存储引擎</h2><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">连接器 -&gt; 缓存(8.0 已移除 query cache) -&gt; 分析器(语法/语义) -&gt; 优化器(选索引/JOIN 顺序) -&gt; 执行器(权限+调用引擎接口)</span><br><span class="line">InnoDB: 聚簇索引、行锁、MVCC、change buffer、doublewrite buffer、redo/undo</span><br><span class="line">Memory/MyISAM: 表锁、无事务、崩溃不安全（只适合临时表/只读缓存）</span><br></pre></td></tr></table></figure>
+
+<h2 id="2-索引"><a href="#2-索引" class="headerlink" title="2. 索引"></a>2. 索引</h2><h3 id="2-1-B-树为什么"><a href="#2-1-B-树为什么" class="headerlink" title="2.1 B+ 树为什么"></a>2.1 B+ 树为什么</h3><ul>
+<li>相比 B 树：<strong>非叶子节点只存 key</strong>（扇出更大、树更矮）；叶子节点用双向链表连接（<strong>范围查询顺序 IO</strong>）。</li>
+<li>相比哈希：不支持范围&#x2F;排序&#x2F;最左匹配；哈希冲突退化。</li>
+<li>相比红黑树&#x2F;B 树二叉：磁盘 IO 次数 &#x3D; 树高，3 层可放 2000 万行（16KB 页、非叶节点约 1000~1200 个指针）。</li>
+</ul>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">树高 3 的估算：主键 bigint(8B) + 页指针(6B) ≈ 14B -&gt; 16KB/14 ≈ 1170 个 key/非叶节点</span><br><span class="line">             叶子节点每行 1KB -&gt; 16KB/1KB ≈ 16 行</span><br><span class="line">             1170 × 1170 × 16 ≈ 2100 万行</span><br></pre></td></tr></table></figure>
+
+<h3 id="2-2-聚簇-vs-二级索引"><a href="#2-2-聚簇-vs-二级索引" class="headerlink" title="2.2 聚簇 vs 二级索引"></a>2.2 聚簇 vs 二级索引</h3><figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">-- 聚簇索引叶子存整行；二级索引叶子存 (索引列 + 主键值)</span></span><br><span class="line"><span class="comment">-- 回表：二级索引找到主键，再回聚簇索引取整行</span></span><br><span class="line"><span class="comment">-- 覆盖索引：查询列全在索引里，Extra: Using index，无需回表</span></span><br><span class="line">EXPLAIN <span class="keyword">SELECT</span> id, name <span class="keyword">FROM</span> t <span class="keyword">WHERE</span> name <span class="operator">=</span> <span class="string">&#x27;a&#x27;</span>;  <span class="comment">-- key=name_idx, Extra: Using index</span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】主键建议<strong>自增</strong>：随机主键（UUID）导致页分裂、碎片率高、写放大。用 UUID 时用有序变体（UUIDv7 &#x2F; 雪花 ID &#x2F; <code>BIN_TO_UUID</code> 时间前置）。</li>
+<li>【坑】二级索引隐含主键列，所以 <code>(a,b)</code> 索引其实等价于 <code>(a,b,id)</code> -&gt; 组合索引设计时可以把主键省掉。</li>
+<li>【坑】索引不是越多越好：写放大（每增一个索引，insert 多一次维护）、优化器可能选错索引。单表索引数建议 &lt; 5~6。</li>
+</ul>
+<h3 id="2-3-最左前缀（最高频）"><a href="#2-3-最左前缀（最高频）" class="headerlink" title="2.3 最左前缀（最高频）"></a>2.3 最左前缀（最高频）</h3><figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">INDEX idx_abc (a, b, c)</span><br><span class="line"><span class="keyword">WHERE</span> a<span class="operator">=</span><span class="number">1</span>                    <span class="comment">-- 用</span></span><br><span class="line"><span class="keyword">WHERE</span> a<span class="operator">=</span><span class="number">1</span> <span class="keyword">AND</span> b<span class="operator">=</span><span class="number">2</span>            <span class="comment">-- 用</span></span><br><span class="line"><span class="keyword">WHERE</span> a<span class="operator">=</span><span class="number">1</span> <span class="keyword">AND</span> b<span class="operator">=</span><span class="number">2</span> <span class="keyword">AND</span> c<span class="operator">=</span><span class="number">3</span>    <span class="comment">-- 用</span></span><br><span class="line"><span class="keyword">WHERE</span> b<span class="operator">=</span><span class="number">2</span>                    <span class="comment">-- 不用（跳过了 a）</span></span><br><span class="line"><span class="keyword">WHERE</span> a<span class="operator">=</span><span class="number">1</span> <span class="keyword">AND</span> c<span class="operator">=</span><span class="number">3</span>            <span class="comment">-- a 用，c 不用（8.0 有 index skip scan，仅限 a 基数极低的特殊情况）</span></span><br><span class="line"><span class="keyword">WHERE</span> a<span class="operator">&gt;</span><span class="number">1</span> <span class="keyword">AND</span> b<span class="operator">=</span><span class="number">2</span>            <span class="comment">-- 范围之后的列失效：只有 a 用于索引定位，b 变成索引过滤</span></span><br><span class="line"><span class="keyword">WHERE</span> a <span class="keyword">LIKE</span> <span class="string">&#x27;x%&#x27;</span>            <span class="comment">-- 用；LIKE &#x27;%x&#x27; 不用（无法定位前缀）</span></span><br><span class="line"><span class="keyword">ORDER</span> <span class="keyword">BY</span> b                    <span class="comment">-- 不走 idx_abc（除非 a 是常量）</span></span><br><span class="line"><span class="keyword">WHERE</span> a<span class="operator">=</span><span class="number">1</span> <span class="keyword">ORDER</span> <span class="keyword">BY</span> b, c      <span class="comment">-- 完美命中，无 filesort</span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<code>ORDER LIMIT</code> 优化器陷阱：<code>WHERE a=1 ORDER BY b LIMIT 10</code> 优化器可能选 <code>(b)</code> 索引倒序扫，实际匹配行很少时极慢（”索引选择错误”经典 case）。解法：<code>FORCE INDEX</code>、建 <code>(a,b)</code> 组合索引、或改写 SQL。</li>
+<li>【坑】<code>index_merge</code>（多索引 intersection&#x2F;union）通常是索引设计不合理的信号。</li>
+</ul>
+<h3 id="2-4-索引失效场景（背熟-说原因）"><a href="#2-4-索引失效场景（背熟-说原因）" class="headerlink" title="2.4 索引失效场景（背熟 + 说原因）"></a>2.4 索引失效场景（背熟 + 说原因）</h3><figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line"><span class="number">1.</span> 对索引列做函数<span class="operator">/</span>运算：<span class="keyword">WHERE</span> <span class="keyword">YEAR</span>(create_time)<span class="operator">=</span><span class="number">2024</span>  <span class="operator">-</span><span class="operator">&gt;</span> <span class="keyword">WHERE</span> create_time <span class="operator">&gt;=</span> <span class="string">&#x27;2024-01-01&#x27;</span> <span class="keyword">AND</span> <span class="operator">&lt;</span> <span class="string">&#x27;2025-01-01&#x27;</span></span><br><span class="line">                        <span class="keyword">WHERE</span> id <span class="operator">+</span> <span class="number">1</span> <span class="operator">=</span> <span class="number">5</span></span><br><span class="line"><span class="number">2.</span> 隐式类型转换：<span class="type">varchar</span> 列 <span class="keyword">WHERE</span> phone <span class="operator">=</span> <span class="number">13800000000</span>   <span class="operator">-</span><span class="operator">&gt;</span> 变成长数字，触发 <span class="built_in">CAST</span>(列) 索引失效</span><br><span class="line">   （规则：字符串转换函数作用在列上；数字与字符串比较时字符串转数字）</span><br><span class="line">   <span class="comment">-- phone=&#x27;13800000000&#x27; 才是 SARGable</span></span><br><span class="line"><span class="number">3.</span> 字符集<span class="operator">/</span>排序规则不同：<span class="keyword">JOIN</span> 两边 <span class="keyword">collation</span> 不一致 <span class="operator">-</span><span class="operator">&gt;</span> 索引失效（迁移 utf8<span class="operator">-</span><span class="operator">&gt;</span>utf8mb4 后常见问题）</span><br><span class="line"><span class="number">4.</span> <span class="keyword">LIKE</span> 前导通配 <span class="string">&#x27;%xx&#x27;</span></span><br><span class="line"><span class="number">5.</span> 违反最左前缀</span><br><span class="line"><span class="number">6.</span> <span class="keyword">OR</span> 连接的字段有非索引列 <span class="operator">-</span><span class="operator">&gt;</span> 优化器直接全表（可用 index <span class="keyword">merge</span> 但通常不用）</span><br><span class="line"><span class="number">7.</span> <span class="keyword">NOT</span> <span class="keyword">IN</span> <span class="operator">/</span> <span class="operator">!=</span> <span class="operator">/</span> <span class="keyword">NOT</span> <span class="keyword">EXISTS</span> <span class="operator">/</span> <span class="keyword">IS</span> <span class="keyword">NOT NULL</span> 通常难以有效使用索引（视数据分布）</span><br><span class="line"><span class="number">8.</span> 优化器判断走索引不如全表（回表成本高，如命中 <span class="number">30</span><span class="operator">%</span> 以上行）</span><br><span class="line"><span class="number">9.</span> 短索引<span class="operator">/</span>前缀索引导致过滤性差（用 <span class="built_in">COUNT</span>(<span class="keyword">DISTINCT</span> <span class="keyword">LEFT</span>(col,<span class="number">7</span>))<span class="operator">/</span><span class="built_in">COUNT</span>(<span class="keyword">DISTINCT</span> col) <span class="operator">&gt;</span> <span class="number">0.9</span> 作为选型依据）</span><br></pre></td></tr></table></figure>
+
+<h3 id="2-5-前缀索引与生成列"><a href="#2-5-前缀索引与生成列" class="headerlink" title="2.5 前缀索引与生成列"></a>2.5 前缀索引与生成列</h3><figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">ALTER TABLE</span> t <span class="keyword">ADD</span> INDEX idx_email (email(<span class="number">10</span>));   <span class="comment">-- 省空间，但不能用于覆盖索引，排序也失效</span></span><br><span class="line"><span class="comment">-- 需要完整匹配时：建虚拟生成列</span></span><br><span class="line"><span class="keyword">ALTER TABLE</span> t <span class="keyword">ADD</span> md5_hex <span class="type">CHAR</span>(<span class="number">32</span>) GENERATED ALWAYS <span class="keyword">AS</span> (MD5(url)) STORED, <span class="keyword">ADD</span> INDEX(md5_hex);</span><br><span class="line"><span class="keyword">SELECT</span> <span class="operator">*</span> <span class="keyword">FROM</span> t <span class="keyword">WHERE</span> md5_hex <span class="operator">=</span> MD5(<span class="string">&#x27;http://...&#x27;</span>) <span class="keyword">AND</span> url <span class="operator">=</span> <span class="string">&#x27;http://...&#x27;</span>;</span><br></pre></td></tr></table></figure>
+
+<h2 id="3-事务与-MVCC"><a href="#3-事务与-MVCC" class="headerlink" title="3. 事务与 MVCC"></a>3. 事务与 MVCC</h2><h3 id="3-1-ACID-的实现"><a href="#3-1-ACID-的实现" class="headerlink" title="3.1 ACID 的实现"></a>3.1 ACID 的实现</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">Atomicity  -&gt; undo log（回滚）</span><br><span class="line">Durability -&gt; redo log（WAL：先写日志再写盘）+ doublewrite（防止页写一半）</span><br><span class="line">Isolation  -&gt; MVCC + 锁</span><br><span class="line">Consistency -&gt; 上述三者 + 约束/业务逻辑</span><br></pre></td></tr></table></figure>
+
+<h3 id="3-2-redo-undo-binlog"><a href="#3-2-redo-undo-binlog" class="headerlink" title="3.2 redo &#x2F; undo &#x2F; binlog"></a>3.2 redo &#x2F; undo &#x2F; binlog</h3><table>
+<thead>
+<tr>
+<th></th>
+<th>redo log</th>
+<th>undo log</th>
+<th>binlog</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>归属</td>
+<td>InnoDB 引擎层</td>
+<td>InnoDB</td>
+<td>Server 层</td>
+</tr>
+<tr>
+<td>类型</td>
+<td>物理（页 + offset）</td>
+<td>逻辑（逆操作）</td>
+<td>逻辑（statement&#x2F;row）</td>
+</tr>
+<tr>
+<td>写法</td>
+<td>循环写（4 个 LSN 概念）</td>
+<td>回滚段复用</td>
+<td>追加写，<code>expire_logs_days</code></td>
+</tr>
+<tr>
+<td>作用</td>
+<td>崩溃恢复（保证持久性）</td>
+<td>回滚 + MVCC 读视图</td>
+<td>主从复制 + 归档恢复</td>
+</tr>
+</tbody></table>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">两阶段提交（2PC，保证 redo 与 binlog 一致）：</span><br><span class="line">1. 写 redo（prepare），标记 XA prepare</span><br><span class="line">2. 写 binlog（fsync）</span><br><span class="line">3. 写 redo（commit）</span><br><span class="line">恢复规则：redo 完整 -&gt; 提交；redo prepare 但 binlog 完整 -&gt; 提交；binlog 不完整 -&gt; 回滚</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<code>innodb_flush_log_at_trx_commit=1</code> + <code>sync_binlog=1</code> 才是”双 1”最安全配置；设 2&#x2F;0 时宕机丢 1 秒事务（金融场景不可接受，日志类可以）。</li>
+<li>【坑】<code>binlog_format=ROW</code> 是主从一致与 CDC（Canal&#x2F;Debezium）的基础；<code>STATEMENT</code> 对 <code>now()</code>&#x2F;<code>uuid()</code>&#x2F;<code>limit</code> 不确定。</li>
+<li>【坑】大事务危害：主从延迟、锁持有时间长、undo 膨胀、DDL 期间阻塞。批量更新要<strong>分批提交</strong>（每 1000~5000 行）。</li>
+</ul>
+<h3 id="3-3-MVCC（必考）"><a href="#3-3-MVCC（必考）" class="headerlink" title="3.3 MVCC（必考）"></a>3.3 MVCC（必考）</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line">每行隐藏列：trx_id（最后修改事务 ID）+ roll_pointer（指向 undo 中的上一版本）</span><br><span class="line">ReadView：&#123;m_ids(活跃事务), min_trx_id, max_trx_id, creation_trx_id&#125;</span><br><span class="line">版本可见性判断：</span><br><span class="line">  trx_id == 自己 -&gt; 可见</span><br><span class="line">  trx_id &lt; min_trx_id -&gt; 已提交，可见</span><br><span class="line">  trx_id &gt;= max_trx_id -&gt; 快照后新事务，不可见</span><br><span class="line">  在 [min, max) 之间 -&gt; 在 m_ids 中则不可见（未提交），否则可见</span><br><span class="line">不可见就沿 roll_pointer 找上一版本</span><br><span class="line"></span><br><span class="line">RC：每条 SELECT 都生成新的 ReadView    -&gt; 能读到别的事务已提交的新数据（不可重复读）</span><br><span class="line">RR：事务内第一条快照读生成 ReadView 并复用 -&gt; 可重复读，且&quot;快照读&quot;避免幻读</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】RR <strong>不能完全避免幻读</strong>：<code>SELECT ... FOR UPDATE</code>（当前读）会读到新插入的行。MySQL 用 <strong>间隙锁（gap lock）&#x2F; Next-Key Lock</strong> 在”当前读 + 更新”路径上防止幻读，快照读靠 ReadView。</li>
+<li>【坑】MVCC 只对 <code>READ COMMITTED</code> &#x2F; <code>REPEATABLE READ</code> 生效，<code>SERIALIZABLE</code> 靠锁。</li>
+<li>【坑】长事务导致 undo 链过长（历史版本无法清理）-&gt; 查询越来越慢、<code>information_schema.innodb_trx</code> 里能看到。生产要监控事务持续时间。</li>
+</ul>
+<h2 id="4-锁"><a href="#4-锁" class="headerlink" title="4. 锁"></a>4. 锁</h2><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">全局锁 FTWRL（全库备份 mysqldump --single-transaction 靠一致性快照代替）</span><br><span class="line">表锁：lock tables / MDL（元数据锁：DML 持 MDL 读锁，DDL 要 MDL 写锁 -&gt; 长事务未提交，DDL 排队并阻塞后续所有查询！）</span><br><span class="line">行锁：Record / Gap / Next-Key（record+gap）/ Insert Intention</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<strong>MDL 死锁&#x2F;雪崩</strong>：一个慢查询持有 MDL read，<code>ALTER TABLE</code> 申请 MDL write 排队，之后所有新查询（也要 read）排在 write 后面 -&gt; 整张表不可用。<br>应对：DDL 前 <code>SHOW PROCESSLIST</code> 检查、<code>ALTER ... ALGORITHM=INPLACE, LOCK=NONE</code>、用 pt-online-schema-change &#x2F; gh-ost，并设 <code>lock_wait_timeout</code> 小值让 DDL 主动放弃。</li>
+<li>【坑】<strong>行锁是按索引加的</strong>：<code>UPDATE t SET ... WHERE 非索引列=1</code> 会锁全表所有记录（聚簇索引扫描 -&gt; 等价锁全表）。这是”更新一行却导致大量阻塞”的原因。</li>
+<li>【坑】间隙锁只在 RR 存在；RC 下只有 record lock（+ 外键&#x2F;唯一检查特殊情况）。所以”把隔离级别降到 RC 减少死锁”是常见手段，但要接受不可重复读与主从必须 ROW 格式。</li>
+<li>【坑】<code>SELECT ... LOCK IN SHARE MODE</code>（S 锁）与 <code>FOR UPDATE</code>（X 锁）：S 锁之间兼容，容易形成”两个事务都持 S 又想升级 X”的死锁。</li>
+<li>【坑】唯一索引等值查询命中 -&gt; 退化为 record lock；不命中 -&gt; gap lock（防插入）。</li>
+</ul>
+<h3 id="死锁排查"><a href="#死锁排查" class="headerlink" title="死锁排查"></a>死锁排查</h3><figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">SHOW</span> ENGINE INNODB STATUS\G          <span class="comment">-- LATEST DETECTED DEADLOCK 段</span></span><br><span class="line"><span class="keyword">SELECT</span> <span class="operator">*</span> <span class="keyword">FROM</span> performance_schema.data_locks;          <span class="comment">-- 8.0（5.7: information_schema.INNODB_LOCKS）</span></span><br><span class="line"><span class="keyword">SELECT</span> <span class="operator">*</span> <span class="keyword">FROM</span> performance_schema.data_lock_waits;</span><br><span class="line"><span class="keyword">SET</span> <span class="keyword">GLOBAL</span> innodb_print_all_deadlocks <span class="operator">=</span> <span class="keyword">ON</span>;           <span class="comment">-- 死锁写入 error log</span></span><br></pre></td></tr></table></figure>
+
+<p>死锁预防套路：<strong>固定加锁顺序</strong>（按主键排序再更新）、事务尽量短小、走索引避免锁升级、用 <code>WAIT_TIMEOUT</code>&#x2F;重试兜底。</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 更新多行的正确写法（避免交叉死锁）</span></span><br><span class="line">ids.stream().sorted().forEach(id -&gt; jdbc.update(<span class="string">&quot;UPDATE t SET v=v+1 WHERE id=?&quot;</span>, id));</span><br><span class="line"><span class="comment">// 死锁重试（对 1213 错误码重试，对 1205 锁等待超时也要考虑）</span></span><br></pre></td></tr></table></figure>
+
+<h2 id="5-慢查询与优化"><a href="#5-慢查询与优化" class="headerlink" title="5. 慢查询与优化"></a>5. 慢查询与优化</h2><h3 id="5-1-EXPLAIN-关键字段"><a href="#5-1-EXPLAIN-关键字段" class="headerlink" title="5.1 EXPLAIN 关键字段"></a>5.1 EXPLAIN 关键字段</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">type: system &gt; const &gt; eq_ref &gt; ref &gt; range &gt; index &gt; ALL     （至少到 range，出现 ALL/index 要警惕）</span><br><span class="line">key: 实际用的索引；possible_keys 与 key 不一致要看优化器成本估算</span><br><span class="line">rows: 估算扫描行数（与真实差很多说明统计信息过期 -&gt; ANALYZE TABLE）</span><br><span class="line">Extra:</span><br><span class="line">  Using index         覆盖索引（好）</span><br><span class="line">  Using index condition  索引条件下推 ICP（减少回表，好）</span><br><span class="line">  Using where         回表后过滤</span><br><span class="line">  Using filesort      额外排序（需要优化）</span><br><span class="line">  Using temporary     临时文件（group by/distinct 常见，必须优化）</span><br></pre></td></tr></table></figure>
+
+<h3 id="5-2-深分页（必考）"><a href="#5-2-深分页（必考）" class="headerlink" title="5.2 深分页（必考）"></a>5.2 深分页（必考）</h3><figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">-- 慢：扫描并丢弃 800 万行（其实扫了 limit+offset 行再丢弃）</span></span><br><span class="line"><span class="keyword">SELECT</span> <span class="operator">*</span> <span class="keyword">FROM</span> t <span class="keyword">ORDER</span> <span class="keyword">BY</span> id LIMIT <span class="number">8000000</span>, <span class="number">20</span>;</span><br><span class="line"><span class="comment">-- 方案 1：游标/连续分页（前端只支持&quot;下一页&quot;时最优）</span></span><br><span class="line"><span class="keyword">SELECT</span> <span class="operator">*</span> <span class="keyword">FROM</span> t <span class="keyword">WHERE</span> id <span class="operator">&gt;</span> <span class="number">8000000</span> <span class="keyword">ORDER</span> <span class="keyword">BY</span> id LIMIT <span class="number">20</span>;</span><br><span class="line"><span class="comment">-- 方案 2：延迟关联（先覆盖索引取主键，再回表）</span></span><br><span class="line"><span class="keyword">SELECT</span> t.<span class="operator">*</span> <span class="keyword">FROM</span> t <span class="keyword">JOIN</span> (<span class="keyword">SELECT</span> id <span class="keyword">FROM</span> t <span class="keyword">ORDER</span> <span class="keyword">BY</span> c LIMIT <span class="number">8000000</span>, <span class="number">20</span>) x <span class="keyword">ON</span> t.id <span class="operator">=</span> x.id;</span><br><span class="line"><span class="comment">-- 方案 3：业务限制页数（&quot;最多查看前 100 页&quot;，ES search_after / scroll）</span></span><br></pre></td></tr></table></figure>
+
+<h3 id="5-3-其他高频优化"><a href="#5-3-其他高频优化" class="headerlink" title="5.3 其他高频优化"></a>5.3 其他高频优化</h3><figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">-- count 差异</span></span><br><span class="line"><span class="built_in">COUNT</span>(<span class="operator">*</span>)        <span class="comment">-- 优化器选最小的二级索引扫，语义包含 null 行（推荐）</span></span><br><span class="line"><span class="built_in">COUNT</span>(<span class="number">1</span>)        <span class="comment">-- 与 * 性能基本相同</span></span><br><span class="line"><span class="built_in">COUNT</span>(col)      <span class="comment">-- 忽略 col 为 NULL 的行，语义不同！</span></span><br><span class="line"><span class="built_in">COUNT</span>(<span class="keyword">DISTINCT</span> col)  <span class="comment">-- 需要临时结构去重，代价高</span></span><br><span class="line"><span class="comment">-- 大表 count 优化：近似值（ES/Redis）、分表求和、计数表+事务维护</span></span><br><span class="line"></span><br><span class="line"><span class="comment">-- JOIN</span></span><br><span class="line"><span class="comment">-- 小表驱动大表；被驱动表的关联列必须有索引；JOIN 与 WHERE 尽量让优化器做等价变换</span></span><br><span class="line"><span class="comment">-- STRAIGHT_JOIN 强制顺序（8.0 后优化器已较聪明，慎用）</span></span><br><span class="line"><span class="comment">-- 关联字段类型/字符集一致，否则索引失效</span></span><br><span class="line"></span><br><span class="line"><span class="comment">-- 写入优化</span></span><br><span class="line"><span class="comment">-- 批量 insert（一条 SQL 多值）&gt; 逐条；PreparedStatement + ExecutorType.BATCH</span></span><br><span class="line"><span class="comment">-- 关闭唯一性检查不必要？不要关（数据正确性），改为设计幂等</span></span><br><span class="line"><span class="comment">-- 自增主键避免随机 IO；分区表按时间分区（注意分区键必须进主键 -&gt; 唯一约束变化）</span></span><br><span class="line"></span><br><span class="line"><span class="comment">-- SQL 反模式</span></span><br><span class="line"><span class="keyword">SELECT</span> <span class="operator">*</span>                       <span class="comment">-- 破坏覆盖索引、增加网络与内存</span></span><br><span class="line"><span class="keyword">WHERE</span> id <span class="keyword">IN</span> (<span class="keyword">SELECT</span> ...)       <span class="comment">-- 老版本子查询物化；改 JOIN（8.0 已有半连接优化）</span></span><br><span class="line"><span class="keyword">OR</span> 连接无索引列</span><br><span class="line">函数包裹索引列</span><br><span class="line"><span class="operator">!=</span> <span class="operator">/</span> <span class="keyword">NOT</span> <span class="keyword">IN</span> 导致范围扫描</span><br><span class="line">隐式事务 <span class="operator">+</span> 自动提交（每条一次 fsync）<span class="operator">-</span><span class="operator">&gt;</span> 批量场景显式包事务</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<code>sql_mode</code> 未设 <code>ONLY_FULL_GROUP_BY</code> 时，<code>SELECT a,b FROM t GROUP BY a</code> 会取”任意一行的 b”，是静默错误的数据源（迁移到 8.0 默认开启后 SQL 直接报错）。</li>
+<li>【坑】<code>UPDATE ... WHERE</code> 没加限制条件 &#x3D; 全表更新，开发环境要开 <code>sql_safe_updates</code>。</li>
+<li>【坑】<code>LIMIT 1</code> 配合唯一索引才是”查一条”；否则可能取到不确定行（并发下更新错行）。</li>
+</ul>
+<h2 id="6-高可用与分库分表（问答型）"><a href="#6-高可用与分库分表（问答型）" class="headerlink" title="6. 高可用与分库分表（问答型）"></a>6. 高可用与分库分表（问答型）</h2><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">主从复制：binlog -&gt; IO 线程 -&gt; relaylog -&gt; SQL 线程；异步/半同步/组复制(MGR)/并行复制（8.0 基于 WAL 组）</span><br><span class="line">主从延迟原因：单表写入串行回放、大事务、DDL、从机压力</span><br><span class="line">应对：强制走主（/* force master */）、延迟检测（Seconds_Behind_Master 不可靠）、缓存兜底、&quot;读自己刚写&quot;用会话粘性</span><br><span class="line"></span><br><span class="line">分库分表</span><br><span class="line">- 垂直拆（按业务）-&gt; 水平拆（按 key hash/range）</span><br><span class="line">- 中间件：ShardingSphere / MyCat / 应用内路由</span><br><span class="line">- 带来的问题：跨分片 JOIN/聚合/排序、分布式事务、全局唯一 ID、扩容（一致性 hash / 成对扩容 / 双写迁移）</span><br><span class="line">- 什么时候才分：单表 &gt; 2000 万行或 &gt; 10GB 只是经验值；优先考虑归档、冷热分离、索引优化、读写分离</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】分表后 <code>ORDER BY + LIMIT</code> 分页要”每片都取 offset+limit 再归并”，深分页成本成倍增加。</li>
+<li>【坑】<code>count(*)</code> 跨分片不能缓存；建议业务侧近似计数。</li>
+</ul>
+<h2 id="7-高频追问清单"><a href="#7-高频追问清单" class="headerlink" title="7. 高频追问清单"></a>7. 高频追问清单</h2><ol>
+<li>为什么用 B+ 树不用 B 树&#x2F;红黑树&#x2F;跳表？自增主键 vs UUID？</li>
+<li>聚簇索引、回表、覆盖索引、最左前缀，各用一个 SQL 例子说明。</li>
+<li>索引失效场景列举 + 原理（为什么函数会导致失效）。</li>
+<li>redo 和 binlog 的区别，为什么需要两阶段提交？ crash-safe 恢复规则？</li>
+<li>MVCC 的 ReadView 如何判断可见性？RC 与 RR 的区别？</li>
+<li>RR 级别下幻读到底解决了没有？快照读与当前读的区别？</li>
+<li>间隙锁、next-key 锁、插入意向锁，什么情况下加？如何减少死锁？</li>
+<li>一条 <code>UPDATE</code> 语句的完整执行流程（能串起 redo&#x2F;binlog&#x2F;MVCC&#x2F;锁）。</li>
+<li>慢查询排查思路与 EXPLAIN 字段解读，filesort 如何消除？</li>
+<li>深分页怎么优化？count(*) 慢怎么办？</li>
+<li>线上 DDL 怎么做（Online DDL 三种算法 + 工具）？</li>
+<li>分库分表后全局唯一 ID、跨库查询、分布式事务怎么办？</li>
+</ol>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/Java/" rel="tag"># Java</a>
+              <a href="/tags/MySQL/" rel="tag"># MySQL</a>
+              <a href="/tags/%E9%9D%A2%E8%AF%95/" rel="tag"># 面试</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/java/interview/07-spring-springboot/" rel="prev" title="Java 面试 07：Spring &#x2F; Spring Boot &#x2F; MyBatis">
+                  <i class="fa fa-angle-left"></i> Java 面试 07：Spring / Spring Boot / MyBatis
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/java/interview/09-redis-distributed/" rel="next" title="Java 面试 09：Redis 与分布式">
+                  Java 面试 09：Redis 与分布式 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">my</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+    <span title="站点总字数">4.5m</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+    <span title="站点阅读时长">67:52</span>
+  </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+</body>
+</html>

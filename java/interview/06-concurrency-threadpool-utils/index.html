@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"my919.github.io","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="06 并发（下）：线程池、ThreadLocal、并发工具、CompletableFuture、虚拟线程1. 线程池1.1 七个参数（ThreadPoolExecutor）12345678new ThreadPoolExecutor(    int corePoolSize,                 &#x2F;&#x2F; 常驻线程数（即使空闲，除非 allowCoreThreadTimeOut）    i">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Java 面试 06：并发（下）线程池与工具类">
+<meta property="og:url" content="https://my919.github.io/java/interview/06-concurrency-threadpool-utils/index.html">
+<meta property="og:site_name" content="my">
+<meta property="og:description" content="06 并发（下）：线程池、ThreadLocal、并发工具、CompletableFuture、虚拟线程1. 线程池1.1 七个参数（ThreadPoolExecutor）12345678new ThreadPoolExecutor(    int corePoolSize,                 &#x2F;&#x2F; 常驻线程数（即使空闲，除非 allowCoreThreadTimeOut）    i">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-02T02:06:00.000Z">
+<meta property="article:modified_time" content="2026-12-02T14:19:51.317Z">
+<meta property="article:author" content="my">
+<meta property="article:tag" content="Java">
+<meta property="article:tag" content="并发编程">
+<meta property="article:tag" content="面试">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://my919.github.io/java/interview/06-concurrency-threadpool-utils/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://my919.github.io/java/interview/06-concurrency-threadpool-utils/","path":"java/interview/06-concurrency-threadpool-utils/","title":"Java 面试 06：并发（下）线程池与工具类"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>Java 面试 06：并发（下）线程池与工具类 | my</title>
+  
+
+
+
+
+
+
+
+
+  
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hexo-generator-searchdb/1.5.0/search.js" integrity="sha256-xFC6PJ82SL9b3WkGjFavNiA9gm5z6UBxWPiu4CYjptg=" crossorigin="anonymous" defer></script>
+<script src="/js/third-party/search/local-search.js" defer></script>
+
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+
+
+
+  
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">true</script><script class="next-config" data-name="mathjax" type="application/json">{"enable":true,"tags":"ams","display_overflow":"scroll","js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-mml-chtml.js","integrity":"sha256-ihPtDDm7pTmSF9ViEsItlvsrBTsNkz0MOXMchzOwCQw="}}</script>
+<script src="/js/third-party/math/mathjax.js" defer></script>
+
+
+<style>
+.links-of-author-item a[href*="gitee.com"] i {
+  display: inline-block;
+  width: 1.25em;
+  height: 1.25em;
+  background: #C71D23;
+  border-radius: 3px;
+  position: relative;
+  vertical-align: middle;
+  line-height: 1.25em;
+  text-align: center;
+  font-size: 0.75em;
+  color: #fff;
+  font-weight: bold;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.links-of-author-item a[href*="gitee.com"] i::before {
+  content: "G";
+}
+.links-of-author-item a[href*="gitee.com"] i > * {
+  display: none;
+}
+</style>
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+<style>mjx-container[jax="SVG"] {
+  direction: ltr;
+}
+
+mjx-container[jax="SVG"] > svg {
+  overflow: visible;
+}
+
+mjx-container[jax="SVG"][display="true"] {
+  display: block;
+  text-align: center;
+  margin: 1em 0;
+}
+
+mjx-container[jax="SVG"][justify="left"] {
+  text-align: left;
+}
+
+mjx-container[jax="SVG"][justify="right"] {
+  text-align: right;
+}
+
+g[data-mml-node="merror"] > g {
+  fill: red;
+  stroke: red;
+}
+
+g[data-mml-node="merror"] > rect[data-background] {
+  fill: yellow;
+  stroke: none;
+}
+
+g[data-mml-node="mtable"] > line[data-line] {
+  stroke-width: 70px;
+  fill: none;
+}
+
+g[data-mml-node="mtable"] > rect[data-frame] {
+  stroke-width: 70px;
+  fill: none;
+}
+
+g[data-mml-node="mtable"] > .mjx-dashed {
+  stroke-dasharray: 140;
+}
+
+g[data-mml-node="mtable"] > .mjx-dotted {
+  stroke-linecap: round;
+  stroke-dasharray: 0,140;
+}
+
+g[data-mml-node="mtable"] > svg {
+  overflow: visible;
+}
+
+[jax="SVG"] mjx-tool {
+  display: inline-block;
+  position: relative;
+  width: 0;
+  height: 0;
+}
+
+[jax="SVG"] mjx-tool > mjx-tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+mjx-tool > mjx-tip {
+  display: inline-block;
+  padding: .2em;
+  border: 1px solid #888;
+  font-size: 70%;
+  background-color: #F8F8F8;
+  color: black;
+  box-shadow: 2px 2px 5px #AAAAAA;
+}
+
+g[data-mml-node="maction"][data-toggle] {
+  cursor: pointer;
+}
+
+mjx-status {
+  display: block;
+  position: fixed;
+  left: 1em;
+  bottom: 1em;
+  min-width: 25%;
+  padding: .2em .4em;
+  border: 1px solid #888;
+  font-size: 90%;
+  background-color: #F8F8F8;
+  color: black;
+}
+
+foreignObject[data-mjx-xml] {
+  font-family: initial;
+  line-height: normal;
+  overflow: visible;
+}
+
+.MathJax path {
+  stroke-width: 3;
+}
+
+mjx-container[display="true"] {
+  overflow: auto hidden;
+}
+
+mjx-container[display="true"] + br {
+  display: none;
+}
+</style></head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">my</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索引擎" role="button">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>标签</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>分类</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>归档</a></li><li class="menu-item menu-item-project"><a href="/project/" rel="section"><i class="fa fa-briefcase fa-fw"></i>项目</a></li><li class="menu-item menu-item-service"><a href="/service/" rel="section"><i class="fa fa-server fa-fw"></i>服务</a></li><li class="menu-item menu-item-springboot"><a href="/springboot/" rel="section"><i class="fa fa-leaf fa-fw"></i>SpringBoot</a></li><li class="menu-item menu-item-springcloudalibaba"><a href="/springcloudalibaba/" rel="section"><i class="fa fa-cloud fa-fw"></i>SpringCloudAlibaba</a></li><li class="menu-item menu-item-database"><a href="/database/" rel="section"><i class="fa fa-database fa-fw"></i>数据库</a></li><li class="menu-item menu-item-distributed"><a href="/distributed/" rel="section"><i class="fa fa-project-diagram fa-fw"></i>分布式</a></li><li class="menu-item menu-item-python"><a href="/python/" rel="section"><i class="fab fa-python fa-fw"></i>Python</a></li><li class="menu-item menu-item-java"><a href="/java/" rel="section"><i class="fab fa-java fa-fw"></i>Java</a></li><li class="menu-item menu-item-linux"><a href="/linux/" rel="section"><i class="fab fa-linux fa-fw"></i>Linux</a></li><li class="menu-item menu-item-redis"><a href="/redis/" rel="section"><i class="fa fa-bolt fa-fw"></i>Redis 缓存</a></li><li class="menu-item menu-item-golang"><a href="/golang/" rel="section"><i class="fa fa-code fa-fw"></i>Go 语言</a></li><li class="menu-item menu-item-jvm"><a href="/jvm/" rel="section"><i class="fa fa-coffee fa-fw"></i>JVM</a></li><li class="menu-item menu-item-c"><a href="/c/" rel="section"><i class="fa fa-file-code fa-fw"></i>C 语言</a></li><li class="menu-item menu-item-rust"><a href="/rust/" rel="section"><i class="fa fa-cog fa-fw"></i>Rust 语言</a></li><li class="menu-item menu-item-nodejs"><a href="/nodejs/" rel="section"><i class="fab fa-node-js fa-fw"></i>Node.js 全栈</a></li><li class="menu-item menu-item-algorithm"><a href="/algorithm/" rel="section"><i class="fa fa-code-branch fa-fw"></i>数据结构与算法</a></li><li class="menu-item menu-item-linear-algebra"><a href="/linear-algebra/" rel="section"><i class="fa fa-square-root-alt fa-fw"></i>MIT 线性代数</a></li><li class="menu-item menu-item-advanced-math"><a href="/advanced-math/" rel="section"><i class="fa fa-calculator fa-fw"></i>高等数学</a></li><li class="menu-item menu-item-concurrency"><a href="/concurrency/" rel="section"><i class="fa fa-random fa-fw"></i>并发编程</a></li><li class="menu-item menu-item-network"><a href="/network/" rel="section"><i class="fa fa-network-wired fa-fw"></i>计算机网络</a></li><li class="menu-item menu-item-realtime"><a href="/realtime/" rel="section"><i class="fa fa-broadcast-tower fa-fw"></i>实时通信</a></li><li class="menu-item menu-item-api"><a href="/api/" rel="section"><i class="fa fa-code fa-fw"></i>API 与接口</a></li><li class="menu-item menu-item-netty"><a href="/netty/" rel="section"><i class="fa fa-plug fa-fw"></i>Netty</a></li><li class="menu-item menu-item-mq"><a href="/mq/" rel="section"><i class="fa fa-exchange fa-fw"></i>消息队列</a></li><li class="menu-item menu-item-mysql"><a href="/mysql/" rel="section"><i class="fa fa-database fa-fw"></i>MySQL 深入</a></li><li class="menu-item menu-item-dal"><a href="/dal/" rel="section"><i class="fa fa-layer-group fa-fw"></i>数据访问层</a></li><li class="menu-item menu-item-search"><a href="/search/" rel="section"><i class="fa fa-search fa-fw"></i>搜索引擎</a></li><li class="menu-item menu-item-datascience"><a href="/datascience/" rel="section"><i class="fa fa-chart-bar fa-fw"></i>数据工程</a></li><li class="menu-item menu-item-design"><a href="/design/" rel="section"><i class="fa fa-cubes fa-fw"></i>设计模式</a></li><li class="menu-item menu-item-architecture"><a href="/architecture/" rel="section"><i class="fa fa-drafting-compass fa-fw"></i>系统架构</a></li><li class="menu-item menu-item-blockchain"><a href="/blockchain/" rel="section"><i class="fa fa-link fa-fw"></i>区块链</a></li><li class="menu-item menu-item-codereview"><a href="/codereview/" rel="section"><i class="fa fa-search fa-fw"></i>工程规范与代码质量</a></li><li class="menu-item menu-item-test"><a href="/test/" rel="section"><i class="fa fa-vial fa-fw"></i>自动化测试</a></li><li class="menu-item menu-item-docker"><a href="/docker/" rel="section"><i class="fab fa-docker fa-fw"></i>Docker 容器化</a></li><li class="menu-item menu-item-kubernetes"><a href="/kubernetes/" rel="section"><i class="fa fa-dharmachakra fa-fw"></i>云原生与 Kubernetes</a></li><li class="menu-item menu-item-devops"><a href="/devops/" rel="section"><i class="fa fa-infinity fa-fw"></i>DevOps 与平台工程</a></li><li class="menu-item menu-item-nginx"><a href="/nginx/" rel="section"><i class="fa fa-balance-scale fa-fw"></i>Nginx</a></li><li class="menu-item menu-item-observability"><a href="/observability/" rel="section"><i class="fa fa-chart-line fa-fw"></i>可观测与稳定性</a></li><li class="menu-item menu-item-performance"><a href="/performance/" rel="section"><i class="fa fa-tachometer-alt fa-fw"></i>性能优化</a></li><li class="menu-item menu-item-security"><a href="/security/" rel="section"><i class="fa fa-shield-alt fa-fw"></i>安全</a></li><li class="menu-item menu-item-tool"><a href="/tool/" rel="section"><i class="fa fa-tools fa-fw"></i>工具与效率</a></li><li class="menu-item menu-item-frontend"><a href="/frontend/" rel="section"><i class="fa fa-desktop fa-fw"></i>前端与移动端</a></li><li class="menu-item menu-item-vue"><a href="/vue/" rel="section"><i class="fab fa-vuejs fa-fw"></i>Vue</a></li><li class="menu-item menu-item-ai"><a href="/ai/" rel="section"><i class="fa fa-robot fa-fw"></i>人工智能</a></li><li class="menu-item menu-item-ai-engineering"><a href="/ai-engineering/" rel="section"><i class="fa fa-brain fa-fw"></i>AI 工程化</a></li><li class="menu-item menu-item-embedded"><a href="/embedded/" rel="section"><i class="fa fa-microchip fa-fw"></i>嵌入式与机器人</a></li><li class="menu-item menu-item-opencv"><a href="/opencv/" rel="section"><i class="fa fa-eye fa-fw"></i>OpenCV</a></li><li class="menu-item menu-item-video"><a href="/video/" rel="section"><i class="fa fa-video fa-fw"></i>音视频</a></li><li class="menu-item menu-item-management"><a href="/management/" rel="section"><i class="fa fa-users fa-fw"></i>职业与管理</a></li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>搜索引擎
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+      <div class="search-header">
+        <span class="search-icon">
+          <i class="fa fa-search"></i>
+        </span>
+        <div class="search-input-container">
+          <input autocomplete="off" autocapitalize="off" maxlength="80"
+                placeholder="搜索..." spellcheck="false"
+                type="search" class="search-input">
+        </div>
+        <span class="popup-btn-close" role="button">
+          <i class="fa fa-times-circle"></i>
+        </span>
+      </div>
+      <div class="search-result-container">
+        <div class="search-result-icon">
+          <i class="fa fa-spinner fa-pulse fa-5x"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-1"><a class="nav-link" href="#06-%E5%B9%B6%E5%8F%91%EF%BC%88%E4%B8%8B%EF%BC%89%EF%BC%9A%E7%BA%BF%E7%A8%8B%E6%B1%A0%E3%80%81ThreadLocal%E3%80%81%E5%B9%B6%E5%8F%91%E5%B7%A5%E5%85%B7%E3%80%81CompletableFuture%E3%80%81%E8%99%9A%E6%8B%9F%E7%BA%BF%E7%A8%8B"><span class="nav-number">1.</span> <span class="nav-text">06 并发（下）：线程池、ThreadLocal、并发工具、CompletableFuture、虚拟线程</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E7%BA%BF%E7%A8%8B%E6%B1%A0"><span class="nav-number">1.1.</span> <span class="nav-text">1. 线程池</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#1-1-%E4%B8%83%E4%B8%AA%E5%8F%82%E6%95%B0%EF%BC%88ThreadPoolExecutor%EF%BC%89"><span class="nav-number">1.1.1.</span> <span class="nav-text">1.1 七个参数（ThreadPoolExecutor）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-2-%E6%89%A7%E8%A1%8C%E6%B5%81%E7%A8%8B%EF%BC%88%E9%A1%BA%E5%BA%8F%E4%B8%8D%E8%83%BD%E8%83%8C%E9%94%99%EF%BC%89"><span class="nav-number">1.1.2.</span> <span class="nav-text">1.2 执行流程（顺序不能背错）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-3-5-%E7%A7%8D%E7%8A%B6%E6%80%81"><span class="nav-number">1.1.3.</span> <span class="nav-text">1.3 5 种状态</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-4-%E6%8B%92%E7%BB%9D%E7%AD%96%E7%95%A5"><span class="nav-number">1.1.4.</span> <span class="nav-text">1.4 拒绝策略</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-5-%E7%BA%BF%E7%A8%8B%E6%95%B0%E6%80%8E%E4%B9%88%E5%AE%9A%EF%BC%88%E9%9D%A2%E8%AF%95%E5%AE%98%E6%83%B3%E5%90%AC%E6%8E%A8%E5%AF%BC%EF%BC%89"><span class="nav-number">1.1.5.</span> <span class="nav-text">1.5 线程数怎么定（面试官想听推导）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-6-CompletableFuture%EF%BC%88%E5%BC%82%E6%AD%A5%E7%BC%96%E6%8E%92%EF%BC%89"><span class="nav-number">1.1.6.</span> <span class="nav-text">1.6 CompletableFuture（异步编排）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-ThreadLocal"><span class="nav-number">1.2.</span> <span class="nav-text">2. ThreadLocal</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%BB%93%E6%9E%84"><span class="nav-number">1.2.1.</span> <span class="nav-text">结构</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%86%85%E5%AD%98%E6%B3%84%E6%BC%8F%E7%9C%9F%E7%9B%B8%EF%BC%88%E5%BF%85%E8%80%83%EF%BC%89"><span class="nav-number">1.2.2.</span> <span class="nav-text">内存泄漏真相（必考）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-%E5%B9%B6%E5%8F%91%E5%B7%A5%E5%85%B7%E7%B1%BB"><span class="nav-number">1.3.</span> <span class="nav-text">3. 并发工具类</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#Future-vs-CompletableFuture-vs-ForkJoin"><span class="nav-number">1.3.1.</span> <span class="nav-text">Future vs CompletableFuture vs ForkJoin</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E6%97%A0%E9%94%81%E5%B9%B6%E5%8F%91%E5%AE%B9%E5%99%A8%E4%B8%8E%E5%8E%9F%E5%AD%90%E6%80%A7%E7%BB%84%E5%90%88"><span class="nav-number">1.4.</span> <span class="nav-text">4. 无锁并发容器与原子性组合</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E5%8D%95%E4%BE%8B%E4%B8%8E%E5%8F%8C%E9%87%8D%E6%A3%80%E6%9F%A5%EF%BC%88%E4%B8%B2%E5%9B%9E-05%EF%BC%89"><span class="nav-number">1.5.</span> <span class="nav-text">5. 单例与双重检查（串回 05）</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E8%99%9A%E6%8B%9F%E7%BA%BF%E7%A8%8B%EF%BC%88Project-Loom%EF%BC%8CJDK-21%EF%BC%89"><span class="nav-number">1.6.</span> <span class="nav-text">6. 虚拟线程（Project Loom，JDK 21）</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E5%B8%B8%E8%A7%81%E5%B9%B6%E5%8F%91-bug-%E6%A8%A1%E5%BC%8F%EF%BC%88%E5%87%86%E5%A4%87%E5%BD%93%E2%80%9D%E5%AE%9E%E6%88%98%E6%95%85%E4%BA%8B%E2%80%9D%E8%AE%B2%EF%BC%89"><span class="nav-number">1.7.</span> <span class="nav-text">7. 常见并发 bug 模式（准备当”实战故事”讲）</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-%E9%AB%98%E9%A2%91%E8%BF%BD%E9%97%AE%E6%B8%85%E5%8D%95"><span class="nav-number">1.8.</span> <span class="nav-text">8. 高频追问清单</span></a></li></ol></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">my</p>
+  <div class="site-description" itemprop="description"></div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">485</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">49</span>
+        <span class="site-state-item-name">分类</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">132</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author animated">
+      <span class="links-of-author-item">
+        <a href="https://github.com/my919" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;my919" rel="noopener me" target="_blank"><i class="fab fa-github fa-fw"></i>GitHub</a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="https://gitee.com/my919" title="Gitee → https:&#x2F;&#x2F;gitee.com&#x2F;my919" rel="noopener me" target="_blank"><i class="fab fa-gitee fa-fw"></i>Gitee</a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="mailto:yeal166@163.com" title="E-Mail → mailto:yeal166@163.com" rel="noopener me" target="_blank"><i class="fa fa-envelope fa-fw"></i>E-Mail</a>
+      </span>
+  </div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://my919.github.io/java/interview/06-concurrency-threadpool-utils/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="my">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="my">
+      <meta itemprop="description" content="">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="Java 面试 06：并发（下）线程池与工具类 | my">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          Java 面试 06：并发（下）线程池与工具类
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+      
+
+      <time title="创建时间：2026-12-02 10:06:00 / 修改时间：22:19:51" itemprop="dateCreated datePublished" datetime="2026-12-02T10:06:00+08:00">2026-12-02</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">分类于</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/Java/" itemprop="url" rel="index"><span itemprop="name">Java</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>9.2k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>8 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><h1 id="06-并发（下）：线程池、ThreadLocal、并发工具、CompletableFuture、虚拟线程"><a href="#06-并发（下）：线程池、ThreadLocal、并发工具、CompletableFuture、虚拟线程" class="headerlink" title="06 并发（下）：线程池、ThreadLocal、并发工具、CompletableFuture、虚拟线程"></a>06 并发（下）：线程池、ThreadLocal、并发工具、CompletableFuture、虚拟线程</h1><h2 id="1-线程池"><a href="#1-线程池" class="headerlink" title="1. 线程池"></a>1. 线程池</h2><h3 id="1-1-七个参数（ThreadPoolExecutor）"><a href="#1-1-七个参数（ThreadPoolExecutor）" class="headerlink" title="1.1 七个参数（ThreadPoolExecutor）"></a>1.1 七个参数（<code>ThreadPoolExecutor</code>）</h3><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">new</span> <span class="title class_">ThreadPoolExecutor</span>(</span><br><span class="line">    <span class="type">int</span> corePoolSize,                 <span class="comment">// 常驻线程数（即使空闲，除非 allowCoreThreadTimeOut）</span></span><br><span class="line">    <span class="type">int</span> maximumPoolSize,              <span class="comment">// 最大线程数，仅在队列满之后才起作用</span></span><br><span class="line">    <span class="type">long</span> keepAliveTime, TimeUnit unit,<span class="comment">// 超过 core 的空闲线程存活时间</span></span><br><span class="line">    BlockingQueue&lt;Runnable&gt; workQueue,<span class="comment">// 任务缓冲区</span></span><br><span class="line">    ThreadFactory threadFactory,      <span class="comment">// 【必须自定义】给线程起有意义的名字 + 未捕获异常处理器</span></span><br><span class="line">    RejectedExecutionHandler handler  <span class="comment">// 拒绝策略</span></span><br><span class="line">);</span><br></pre></td></tr></table></figure>
+
+<h3 id="1-2-执行流程（顺序不能背错）"><a href="#1-2-执行流程（顺序不能背错）" class="headerlink" title="1.2 执行流程（顺序不能背错）"></a>1.2 执行流程（顺序不能背错）</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">提交任务</span><br><span class="line"> ├─ 1. 当前线程数 &lt; corePoolSize      -&gt; 新建核心线程执行（即使有其他线程空闲！）</span><br><span class="line"> ├─ 2. 否则，尝试入队 workQueue.offer  -&gt; 成功则排队等待</span><br><span class="line"> ├─ 3. 队列已满，线程数 &lt; maxPoolSize  -&gt; 创建非核心线程执行</span><br><span class="line"> └─ 4. 已达 maxPoolSize                -&gt; 执行拒绝策略</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<strong>先入队、后扩容</strong>，所以”队列无界 -&gt; maximumPoolSize 永远用不上”。<code>Executors.newFixedThreadPool</code> 用 <code>LinkedBlockingQueue</code>（无界），<code>newCachedThreadPool</code> 用 <code>SynchronousQueue</code>（不存储元素，所以能扩到 <code>Integer.MAX_VALUE</code>）。</li>
+<li>【坑】<code>corePoolSize</code> 设 0 时，第一个任务不会创建核心线程而是走”入队 -&gt; 因队列有空位成功入队 -&gt; 没有线程消费”？实际实现里 <code>execute</code> 会检查 <code>workerCountOf(control) &lt; corePoolSize</code>（0 则 false）→ 入队 → <code>if (isRunning(addWorker(null,false)))</code> 仍会创建非核心线程。<strong>但</strong>队列里已有任务时新任务会被空闲线程取走，行为等价于全非核心线程，可被 keepAlive 回收。回答时说明”设 0 合法，线程都可回收，但冷启动有延迟”。</li>
+<li>【坑】线程数不是 <code>poolSize</code> 而是 <code>ctl</code>（高 3 位状态 + 低 29 位计数）复合在一个 AtomicInteger 里，因此最大线程数上限 <mjx-container class="MathJax" jax="SVG" overflow="overflow"><svg style="vertical-align: -0.566ex;" xmlns="http://www.w3.org/2000/svg" width="2.919ex" height="2.452ex" role="img" focusable="false" viewBox="0 -833.9 1290.1 1083.9"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math" data-latex="2^{29}-1"><g data-mml-node="msup" data-latex="2^{29}"><g data-mml-node="mn" data-latex="2"><path data-c="32" d="M237 666C186 666 143 648 106 612C69 576 50 534 50 483C50 449 75 424 106 424C136 424 161 450 161 480C161 513 137 536 105 536C102 536 100 536 98 535C117 584 161 627 224 627C306 627 352 556 352 470C352 403 318 331 250 255L62 43C49 28 50 29 50 0L421 0L450 180L417 180C409 129 402 100 396 91C391 86 361 84 306 84L139 84L236 179C304 243 390 312 419 365C439 400 449 435 449 470C449 588 357 666 237 666Z"></path></g><g data-mml-node="TeXAtom" transform="translate(533,363) scale(0.707)" data-latex="{29}" data-mjx-texclass="ORD"><g data-mml-node="mn" data-latex="29"><path data-c="32" d="M237 666C186 666 143 648 106 612C69 576 50 534 50 483C50 449 75 424 106 424C136 424 161 450 161 480C161 513 137 536 105 536C102 536 100 536 98 535C117 584 161 627 224 627C306 627 352 556 352 470C352 403 318 331 250 255L62 43C49 28 50 29 50 0L421 0L450 180L417 180C409 129 402 100 396 91C391 86 361 84 306 84L139 84L236 179C304 243 390 312 419 365C439 400 449 435 449 470C449 588 357 666 237 666Z"></path><path data-c="39" d="M116 140C83 140 67 123 67 89C67 14 128-22 207-22C287-22 351 18 398 99C437 166 457 243 457 329C457 456 434 546 388 599C349 644 304 666 253 666C194 666 145 645 106 602C63 557 42 503 42 440C42 379 60 327 96 284C134 238 183 215 242 215C294 215 334 243 361 299L361 286C361 177 342 103 303 63C272 30 239 14 206 14C166 14 137 23 118 42C149 42 165 60 165 91C165 119 144 140 116 140M243 246C204 246 175 266 155 306C144 329 138 374 138 439C138 504 145 548 158 573C180 613 212 633 253 633C294 633 324 608 343 558C354 531 361 485 361 420C361 333 322 246 243 246Z" transform="translate(500,0)"></path></g></g></g></g></g></svg><mjx-break size="3"> </mjx-break><svg style="vertical-align: -0.566ex;" xmlns="http://www.w3.org/2000/svg" width="3.394ex" height="2.262ex" role="img" focusable="false" viewBox="0 -750 1500.2 1000"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math" data-latex="2^{29}-1"><g data-mml-node="mo" data-latex="-"><path data-c="2212" d="M698 270L80 270C64 270 56 263 56 250C56 237 64 230 80 230L698 230C714 230 722 237 722 250C722 262 710 270 698 270Z"></path></g><g data-mml-node="mn" data-latex="1" transform="translate(1000.2,0)"><path data-c="31" d="M269 666C228 624 168 603 89 603L89 564C141 564 184 572 217 588L217 82C217 64 213 52 204 47C195 42 170 39 130 39L95 39L95 0C120 2 174 3 257 3C340 3 394 2 419 0L419 39L384 39C343 39 318 42 310 47C302 52 297 64 297 82L297 636C297 660 295 666 269 666Z"></path></g></g></g></svg></mjx-container>。</li>
+</ul>
+<h3 id="1-3-5-种状态"><a href="#1-3-5-种状态" class="headerlink" title="1.3 5 种状态"></a>1.3 5 种状态</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">RUNNING -&gt; SHUTDOWN（不收新任务，处理完队列）-&gt; STOP（shutdownNow，中断执行中 + 丢弃队列）</span><br><span class="line">        -&gt; TIDYING（所有线程终止，调 terminated()）-&gt; TERMINATED -&gt; （异常时）</span><br></pre></td></tr></table></figure>
+
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 优雅关闭标准写法</span></span><br><span class="line">pool.shutdown();</span><br><span class="line"><span class="keyword">if</span> (!pool.awaitTermination(<span class="number">30</span>, TimeUnit.SECONDS)) {</span><br><span class="line">    pool.shutdownNow();                              <span class="comment">// 【坑】shutdownNow 只是发中断，</span></span><br><span class="line">    <span class="keyword">if</span> (!pool.awaitTermination(<span class="number">10</span>, TimeUnit.SECONDS))<span class="comment">// 任务不响应中断则杀不掉</span></span><br><span class="line">        log.error(<span class="string">"线程池未能关闭，残留任务数={}"</span>, pool.getQueue().size());</span><br><span class="line">}</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<code>shutdownNow()</code> 返回未执行任务列表，但<strong>正在执行的任务被打断后其副作用可能已完成一半</strong>，需要业务侧幂等。</li>
+<li>【坑】在 web 容器里不关闭线程池 -&gt; 类卸载失败、内存泄漏、进程无法退出。</li>
+</ul>
+<h3 id="1-4-拒绝策略"><a href="#1-4-拒绝策略" class="headerlink" title="1.4 拒绝策略"></a>1.4 拒绝策略</h3><table>
+<thead>
+<tr>
+<th>策略</th>
+<th>行为</th>
+<th>适用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>AbortPolicy</code>（默认）</td>
+<td>抛 <code>RejectedExecutionException</code></td>
+<td>需要明确失败反馈</td>
+</tr>
+<tr>
+<td><code>CallerRunsPolicy</code></td>
+<td>提交线程自己跑</td>
+<td>反压/限流，<strong>会拖慢调用方</strong>，注意别用在 Web 容器线程上</td>
+</tr>
+<tr>
+<td><code>DiscardPolicy</code></td>
+<td>静默丢弃</td>
+<td>几乎不可接受（数据无声丢失）</td>
+</tr>
+<tr>
+<td><code>DiscardOldestPolicy</code></td>
+<td>丢队首再提交</td>
+<td>时效性数据（最新优先）</td>
+</tr>
+<tr>
+<td>自定义</td>
+<td>落库/MQ/告警 + 降级</td>
+<td>生产推荐</td>
+</tr>
+</tbody></table>
+<ul>
+<li>【坑】<code>CallerRunsPolicy</code> 在 Tomcat 线程上执行长任务 = 请求线程被占用 -&gt; 连接池/超时连锁雪崩。</li>
+<li>【坑】自定义 <code>rejectedExecution</code> 里如果再次 <code>executor.execute(...)</code> 可能无限递归。</li>
+</ul>
+<h3 id="1-5-线程数怎么定（面试官想听推导）"><a href="#1-5-线程数怎么定（面试官想听推导）" class="headerlink" title="1.5 线程数怎么定（面试官想听推导）"></a>1.5 线程数怎么定（面试官想听推导）</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">CPU 密集型：核数 + 1      （+1 用于补足偶发页缺失/停顿导致的核空闲）</span><br><span class="line">IO 密集型：核数 × (1 + 等待时间/计算时间)   —— Brian Goetz 公式</span><br><span class="line">经验起点：IO 型 2×核数，再压测调整</span><br><span class="line">超线程核数：物理核 × 2 时，CPU 密集型可用 物理核数+1 而不是 逻辑核+1</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】容器里 <code>Runtime.getRuntime().availableProcessors()</code> 在老 JDK 返回宿主机核数 -&gt; 线程池/<code>ForkJoinPool.commonPool</code> 开得过大（默认 <code>cpus-1</code>），上下文切换飙升。JDK 8u191+/10+ 已感知 cgroup；显式 <code>-XX:ActiveProcessorCount</code> 最稳。</li>
+<li>【坑】<strong>线程不是免费的</strong>：每线程 1MB 栈（<code>-Xss</code>）+ 内核 task_struct + GC root 扫描成本。2000 线程做 IO 型任务，光栈就 2G。IO 密集应优先考虑异步/协程（虚拟线程、Netty），而不是无限加线程。</li>
+<li>【坑】不同业务共用一个线程池 -&gt; 慢任务拖死快任务（队头阻塞）。<strong>隔离</strong>（独立池 + 独立队列 + 独立熔断）是生产准则。</li>
+<li>【加分】动态线程池：把参数存配置中心，运行时 <code>setCorePoolSize/setMaximumPoolSize</code> + 队列换成可扩容的（自定义 <code>ResizableCapacityLinkedBlockingQueue</code>）；监控 <code>activeCount/queueSize/completedTaskCount/rejectCount</code> 上报。</li>
+</ul>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 正确的 ThreadFactory（有名字 + 兜底异常处理）</span></span><br><span class="line"><span class="keyword">static</span> <span class="type">ThreadFactory</span> <span class="title function_">named</span><span class="params">(String prefix)</span> {</span><br><span class="line">    <span class="type">AtomicInteger</span> <span class="variable">seq</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">AtomicInteger</span>();</span><br><span class="line">    <span class="keyword">return</span> r -&gt; {</span><br><span class="line">        <span class="type">Thread</span> <span class="variable">t</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">Thread</span>(r, prefix + <span class="string">"-"</span> + seq.incrementAndGet());</span><br><span class="line">        t.setUncaughtExceptionHandler((th, e) -&gt; log.error(<span class="string">"线程{}未捕获异常"</span>, th.getName(), e));</span><br><span class="line">        t.setDaemon(<span class="literal">false</span>);</span><br><span class="line">        <span class="keyword">return</span> t;</span><br><span class="line">    };</span><br><span class="line">}</span><br><span class="line"><span class="comment">// 【坑】Executors 默认工厂线程名 pool-1-thread-1，线上排查极其痛苦</span></span><br><span class="line"><span class="comment">// 【坑】子线程抛异常不会传播到主线程，也不会被 try-catch 捕获 -&gt; 只能靠 UncaughtExceptionHandler</span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<code>submit()</code> 的异常被包进 <code>Future</code>，<strong>不调用 <code>get()</code> 就静默丢失</strong>；<code>execute()</code> 的异常直接进 UncaughtExceptionHandler。这是”任务失败了但日志里什么都没有”的头号原因。</li>
+</ul>
+<h3 id="1-6-CompletableFuture（异步编排）"><a href="#1-6-CompletableFuture（异步编排）" class="headerlink" title="1.6 CompletableFuture（异步编排）"></a>1.6 CompletableFuture（异步编排）</h3><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">CompletableFuture</span>&lt;Order&gt; <span class="variable">f</span> <span class="operator">=</span> CompletableFuture</span><br><span class="line">    .supplyAsync(() -&gt; userSvc.get(uid), pool)                  <span class="comment">// 【坑】不传 pool 就用 commonPool</span></span><br><span class="line">    .thenCompose(u -&gt; CompletableFuture.supplyAsync(() -&gt; stockSvc.check(u), pool))  <span class="comment">// 扁平化，替代嵌套</span></span><br><span class="line">    .thenApplyAsync(o -&gt; priceSvc.calc(o), pool)                <span class="comment">// Async 后缀=换线程继续</span></span><br><span class="line">    .orTimeout(<span class="number">800</span>, TimeUnit.MILLISECONDS)                      <span class="comment">// JDK 9+ 超时（不会取消上游！）</span></span><br><span class="line">    .exceptionally(ex -&gt; Order.fallback())                      <span class="comment">// 【坑】只兜住上游异常，</span></span><br><span class="line">                                                                <span class="comment">//       自身回调里的异常需要 handle/handleAsync</span></span><br><span class="line">    .whenComplete((r, e) -&gt; metrics.record(e));                 <span class="comment">// 观察不改结果</span></span><br><span class="line"></span><br><span class="line"><span class="comment">// 聚合</span></span><br><span class="line"><span class="type">CompletableFuture</span>&lt;A&gt; <span class="variable">fa</span> <span class="operator">=</span> ..., fb = ...;</span><br><span class="line">CompletableFuture.allOf(fa, fb).join();            <span class="comment">// 【坑】allOf 返回 CompletableFuture&lt;Void&gt;，结果要从各自 join 取</span></span><br><span class="line"><span class="type">A</span> <span class="variable">a</span> <span class="operator">=</span> fa.join(); <span class="type">B</span> <span class="variable">b</span> <span class="operator">=</span> fb.join();</span><br><span class="line">CompletableFuture.anyOf(fa, fb);                   <span class="comment">// 任一完成（含异常完成）</span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<code>thenApply(fn)</code> 中 fn 抛异常会让下游短路进入异常态，<code>join()</code> 抛 <code>CompletionException</code>（非受检包装），需要区分 <code>getCause()</code>。</li>
+<li>【坑】<code>get()</code> 无限阻塞；永远写 <code>get(timeout, unit)</code> 或 <code>orTimeout</code>。</li>
+<li>【坑】<code>commonPool</code> 线程数 = CPU-1，<strong>跑阻塞 IO 会把整个 JVM 的并行流/其他 CF 一起拖死</strong>（因为共享）。凡阻塞必须传自定义 pool。</li>
+<li>【坑】上下文（<code>ThreadLocal</code>：traceId、用户身份、事务）在异步线程中丢失 -&gt; 用 TTL（Alibaba TransmittableThreadLocal）或在 lambda 中手动捕获传递。</li>
+</ul>
+<h2 id="2-ThreadLocal"><a href="#2-ThreadLocal" class="headerlink" title="2. ThreadLocal"></a>2. ThreadLocal</h2><h3 id="结构"><a href="#结构" class="headerlink" title="结构"></a>结构</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">Thread  -&gt; ThreadLocal.ThreadLocalMap threadLocals</span><br><span class="line">ThreadLocalMap: Entry[] table, Entry extends WeakReference&lt;ThreadLocal&lt;?&gt;&gt;（key 弱引用，value 强引用）</span><br><span class="line">哈希：ThreadLocal 自身 AtomicInteger 递增 * 0x9E3779B9（黄金分割数）-&gt; 分布均匀</span><br><span class="line">冲突：开放寻址法线性探测（不是链表！）</span><br><span class="line">扩容阈值：2/3</span><br></pre></td></tr></table></figure>
+
+<h3 id="内存泄漏真相（必考）"><a href="#内存泄漏真相（必考）" class="headerlink" title="内存泄漏真相（必考）"></a>内存泄漏真相（必考）</h3><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// key 是弱引用：外部没有强引用 ThreadLocal 时，GC 后 key 变 null，但 value 仍被 Entry-&gt;value 强引用</span></span><br><span class="line"><span class="comment">// 只有在 get/set/remove 时探测到 null key 才会清理（启发式清理 expungeStaleEntry）</span></span><br><span class="line"><span class="comment">// 线程池里线程长期存活 + 用完不 remove -&gt; Entry 的 value 泄漏，且 table 中残留 stale slot</span></span><br><span class="line"><span class="keyword">static</span> <span class="keyword">final</span> <span class="type">ThreadLocal</span>&lt;<span class="type">byte</span>[]&gt; <span class="variable">BUF</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">ThreadLocal</span>&lt;&gt;();  <span class="comment">// 【坑】static final 的 ThreadLocal 本身不会被回收，</span></span><br><span class="line">                                                            <span class="comment">// 但它装的 value 若不清理，会一直挂在线程上</span></span><br></pre></td></tr></table></figure>
+
+<p>正确姿势：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">private</span> <span class="keyword">static</span> <span class="keyword">final</span> <span class="type">ThreadLocal</span>&lt;Ctx&gt; <span class="variable">CTX</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">ThreadLocal</span>&lt;&gt;();</span><br><span class="line"><span class="type">void</span> <span class="title function_">handle</span><span class="params">(Request r)</span> {</span><br><span class="line">    CTX.set(build(r));</span><br><span class="line">    <span class="keyword">try</span> { doWork(); }</span><br><span class="line">    <span class="keyword">finally</span> { CTX.remove(); }   <span class="comment">// 【必须】remove 而不是 set(null)</span></span><br><span class="line">}</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<code>InheritableThreadLocal</code> 只在<strong>创建子线程时</strong>复制一份引用（浅拷贝，可变对象会被父子共享）；线程池里线程是复用的，<strong>不会</strong>继承提交任务的线程的值 -&gt; 这是”线程池里 ThreadLocal 值错乱”的标准答案。</li>
+<li>【坑】<code>TransmittableThreadLocal</code>（阿里开源 TTL）通过包装 <code>Runnable</code>（<code>TtlRunnable.get(task)</code>）在<strong>任务提交时</strong>捕获快照、执行时回放，解决线程池场景。</li>
+<li>【坑】ThreadLocal 不是并发替代品：每个线程一份副本，<strong>不解决共享状态的一致性问题</strong>（各线程看到不同值）。适合”上下文”，不适合”计数”。</li>
+<li>【坑】<code>initialValue()</code> 只在首次 <code>get</code> 时调用；<code>withInitial(Supplier)</code>（JDK 8）不会拷贝已有值。可变对象要保证 remove 或用完后不修改。</li>
+</ul>
+<h2 id="3-并发工具类"><a href="#3-并发工具类" class="headerlink" title="3. 并发工具类"></a>3. 并发工具类</h2><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">CountDownLatch</span> <span class="variable">latch</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">CountDownLatch</span>(n);   <span class="comment">// 一次性；子线程 countDown，主线程 await</span></span><br><span class="line"><span class="comment">// 场景：等待 N 个并行任务全部完成后再聚合。【坑】countDown 要放 finally，漏掉一次 await 永久阻塞</span></span><br><span class="line"></span><br><span class="line"><span class="type">CyclicBarrier</span> <span class="variable">barrier</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">CyclicBarrier</span>(n, () -&gt; 汇总());  <span class="comment">// 可复用；所有人到齐后一起放行</span></span><br><span class="line"><span class="comment">// 场景：分段并行计算 + 阶段同步。【坑】其中一个线程异常/被中断 -&gt; barrier 进入 broken 状态，</span></span><br><span class="line"><span class="comment">//      其他线程抛 BrokenBarrierException（不是死锁但表现为全部失败），需 reset()</span></span><br><span class="line"></span><br><span class="line"><span class="type">Semaphore</span> <span class="variable">sem</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">Semaphore</span>(<span class="number">3</span>, <span class="literal">true</span>);          <span class="comment">// 限流/连接池</span></span><br><span class="line">sem.acquire(); <span class="keyword">try</span> { ... } <span class="keyword">finally</span> { sem.release(); }   <span class="comment">// 【坑】忘记 release -&gt; 许可耗尽（"接口慢慢全超时"）</span></span><br><span class="line"><span class="comment">// 【坑】Semaphore 不是锁：可以 A 线程 acquire、B 线程 release（无持有者概念）</span></span><br><span class="line"></span><br><span class="line">Phaser      <span class="comment">// 可动态注册参与方的多阶段栅栏（分阶段并行 + 动态 parties）</span></span><br><span class="line">Exchanger   <span class="comment">// 两个线程交换数据（现在多用 ConcurrentLinkedQueue/BlockingQueue 代替）</span></span><br></pre></td></tr></table></figure>
+
+<h3 id="Future-vs-CompletableFuture-vs-ForkJoin"><a href="#Future-vs-CompletableFuture-vs-ForkJoin" class="headerlink" title="Future vs CompletableFuture vs ForkJoin"></a>Future vs CompletableFuture vs ForkJoin</h3><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// ForkJoinPool：工作窃取（work-stealing），双端队列，空闲线程从别人队列尾部偷任务</span></span><br><span class="line"><span class="comment">// 分治示例（递归切分阈值 ~ 1000~10000 次操作）</span></span><br><span class="line"><span class="keyword">class</span> <span class="title class_">SumTask</span> <span class="keyword">extends</span> <span class="title class_">RecursiveTask</span>&lt;Long&gt; {</span><br><span class="line">    <span class="keyword">protected</span> <span class="type">Long</span> <span class="title function_">compute</span><span class="params">()</span> {</span><br><span class="line">        <span class="keyword">if</span> (high - low &lt;= THRESHOLD) <span class="keyword">return</span> serialSum();</span><br><span class="line">        <span class="type">int</span> <span class="variable">mid</span> <span class="operator">=</span> (low + high) &gt;&gt;&gt; <span class="number">1</span>;                      <span class="comment">// 【坑】(low+high) 可能溢出，用无符号右移</span></span><br><span class="line">        <span class="type">SumTask</span> <span class="variable">left</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">SumTask</span>(low, mid), right = <span class="keyword">new</span> <span class="title class_">SumTask</span>(mid, high);</span><br><span class="line">        left.fork();</span><br><span class="line">        <span class="type">long</span> <span class="variable">r</span> <span class="operator">=</span> right.compute();                          <span class="comment">// 【坑】先自己算 right，不要 invoke 两次浪费并行</span></span><br><span class="line">        <span class="type">long</span> <span class="variable">l</span> <span class="operator">=</span> left.join();</span><br><span class="line">        <span class="keyword">return</span> l + r;</span><br><span class="line">    }</span><br><span class="line">}</span><br><span class="line"><span class="comment">// 【坑】ForkJoin 里做阻塞 IO 会导致线程被"借用"却长期不归还 -&gt; commonPool 饥饿</span></span><br><span class="line"><span class="comment">// 【坑】parallelStream 底层是 commonPool，异常会包装成未检查异常，且顺序敏感的 reduce 要指定 identity+combiner</span></span><br></pre></td></tr></table></figure>
+
+<h2 id="4-无锁并发容器与原子性组合"><a href="#4-无锁并发容器与原子性组合" class="headerlink" title="4. 无锁并发容器与原子性组合"></a>4. 无锁并发容器与原子性组合</h2><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 并发队列</span></span><br><span class="line">ConcurrentLinkedQueue   <span class="comment">// CAS 无锁，poll/add O(1)，但不能阻塞、不能限流</span></span><br><span class="line">BlockingQueue 系列       <span class="comment">// 需要背压（生产者等待）就用阻塞队列</span></span><br><span class="line">LinkedTransferQueue     <span class="comment">// 高吞吐 + transfer() 直接交给消费者</span></span><br><span class="line"><span class="comment">// 【坑】ConcurrentLinkedQueue.size() 是 O(n) 遍历，非原子，判断"是否堆积"别用它 -&gt; 自己维护 LongAdder 计数</span></span><br><span class="line"><span class="comment">// 【坑】"取空就返回 null" 与 "阻塞等" 混用导致消费者空转（CPU 100%）—— busy-wait，改成 poll(timeout)</span></span><br><span class="line"></span><br><span class="line"><span class="comment">// 检查后再行动的正确范式</span></span><br><span class="line">map.compute(k, (kk, old) -&gt; old == <span class="literal">null</span> ? newList() : old);   <span class="comment">// 而不是 if(!map.containsKey) map.put</span></span><br><span class="line"><span class="comment">// 【坑】即使每步都用原子类，组合操作仍不安全：</span></span><br><span class="line"><span class="type">int</span> <span class="variable">cur</span> <span class="operator">=</span> balance.get();</span><br><span class="line"><span class="keyword">if</span> (cur &gt;= amount) balance.add(-amount);   <span class="comment">// 两个线程可同时通过判断 -&gt; 扣成负数</span></span><br><span class="line"><span class="comment">// 正确：balance.updateAndGet(v -&gt; v &gt;= amount ? v - amount : v) 或数据库/Redis 原子操作</span></span><br></pre></td></tr></table></figure>
+
+<h2 id="5-单例与双重检查（串回-05）"><a href="#5-单例与双重检查（串回-05）" class="headerlink" title="5. 单例与双重检查（串回 05）"></a>5. 单例与双重检查（串回 05）</h2><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 推荐优先级：枚举 &gt; 静态 Holder &gt; DCL(volatile) &gt; 容器托管（Spring 单例）</span></span><br><span class="line"><span class="keyword">enum</span> <span class="title class_">LazyHolder</span> { INSTANCE; <span class="type">void</span> <span class="title function_">doIt</span><span class="params">()</span> {} }          <span class="comment">// 反射/序列化均安全，写法最简</span></span><br><span class="line"><span class="keyword">final</span> <span class="keyword">class</span> <span class="title class_">CtorHolder</span> { <span class="keyword">private</span> <span class="keyword">static</span> <span class="keyword">final</span> <span class="type">X</span> <span class="variable">I</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">X</span>(); <span class="keyword">public</span> <span class="keyword">static</span> <span class="type">X</span> <span class="title function_">get</span><span class="params">()</span>{ <span class="keyword">return</span> I; } }</span><br><span class="line"><span class="comment">// 【坑】DCL 的写法若漏 volatile，会返回未初始化完成的对象（05 已详述）</span></span><br></pre></td></tr></table></figure>
+
+<h2 id="6-虚拟线程（Project-Loom，JDK-21）"><a href="#6-虚拟线程（Project-Loom，JDK-21）" class="headerlink" title="6. 虚拟线程（Project Loom，JDK 21）"></a>6. 虚拟线程（Project Loom，JDK 21）</h2><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">try</span> (<span class="type">var</span> <span class="variable">executor</span> <span class="operator">=</span> Executors.newVirtualThreadPerTaskExecutor()) {   <span class="comment">// 每任务一虚拟线程</span></span><br><span class="line">    executor.submit(() -&gt; { httpClient.send(req, ofString()); <span class="keyword">return</span> <span class="literal">null</span>; });</span><br><span class="line">}   <span class="comment">// AutoCloseable，关闭时等待任务完成</span></span><br><span class="line">Thread.ofVirtual().name(<span class="string">"worker-"</span>).start(task);</span><br><span class="line"><span class="comment">// 原理：虚拟线程 = 续延(continuation)，阻塞时 unmount 载体线程（carrier，来自 ForkJoinPool），</span></span><br><span class="line"><span class="comment">//      IO 层被改造成非阻塞 -&gt; 百万级并发只是百万个堆对象（栈动态增长，初始几百字节）</span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<strong>不要池化虚拟线程</strong>（创建极便宜），要限制并发用 <code>Semaphore</code>，而不是固定线程池。</li>
+<li>【坑】<code>synchronized</code> 块里阻塞会导致 <strong>pinning</strong>（虚拟线程钉住载体线程，JDK 24 JEP 491 才让 monitorenter 可挂载）。JDK 21/22 应优先用 <code>ReentrantLock</code>，并用 <code>-Djdk.tracePinnedThreads=full</code> 检测。</li>
+<li>【坑】ThreadLocal 在百万虚拟线程下 = 百万份存储，内存爆炸；虚拟线程复用场景也不存在，需要谨慎。</li>
+<li>【坑】<code>ThreadLocalRandom</code>、<code>Math.random</code> 内部用 <code>AtomicLong</code> CAS，高并发虚拟线程下竞争热点（JDK 21 已改善）。</li>
+<li>【坑】CPU 密集型任务用虚拟线程无收益（还是要占用载体核），虚拟线程只解决 <strong>IO 阻塞导致线程资源浪费</strong> 的问题。</li>
+<li>【坑】<code>Thread.currentThread().setPriority()</code>、<code>stop()</code>、<code>suspend()</code> 不适用；<code>getId()</code> 语义不同。</li>
+<li>【坑】<code>Executors.newFixedThreadPool(n, Thread.ofVirtual().factory())</code> 这种”虚拟线程 + 限流”看似可行，但队列仍无界，且 <code>n</code> 限制了并发度，一般用 <code>Semaphore</code> 更清晰。</li>
+</ul>
+<h2 id="7-常见并发-bug-模式（准备当”实战故事”讲）"><a href="#7-常见并发-bug-模式（准备当”实战故事”讲）" class="headerlink" title="7. 常见并发 bug 模式（准备当”实战故事”讲）"></a>7. 常见并发 bug 模式（准备当”实战故事”讲）</h2><ol>
+<li><strong>丢失更新</strong>：read-modify-write 无原子保护（库存、余额、计数）。</li>
+<li><strong>check-then-act</strong>：<code>containsKey</code> 后 <code>put</code>；<code>if (obj == null) init()</code>。</li>
+<li><strong>不正确的 double-check</strong>：漏 volatile。</li>
+<li><strong>线程池无界队列 -&gt; OOM</strong>，或队列满 + CallerRuns -&gt; 接口 RT 抖动。</li>
+<li><strong>共享 SimpleDateFormat</strong>：非线程安全，解析结果错乱甚至死循环（JDK 8 的 char[] 溢出）。用 <code>DateTimeFormatter</code>（不可变线程安全）或 ThreadLocal。</li>
+<li><strong>HashMap 并发 resize</strong>（JDK 7 死循环 / JDK 8 数据覆盖）。</li>
+<li><strong>ThreadLocal 未 remove</strong> -&gt; 内存泄漏 + 值串用（A 用户的请求拿到 B 的用户身份，安全事故级）。</li>
+<li><strong>父子任务同池 + 阻塞等待子结果</strong> -&gt; 线程池死锁。</li>
+<li><strong>中断被吞</strong> -&gt; 应用无法优雅停机。</li>
+<li><strong>异步回调里操作集合</strong>（如往普通 ArrayList add）-&gt; 偶发 CME/NPE/数据错乱。</li>
+</ol>
+<h2 id="8-高频追问清单"><a href="#8-高频追问清单" class="headerlink" title="8. 高频追问清单"></a>8. 高频追问清单</h2><ol>
+<li>线程池 7 参数与执行流程？为什么必须先入队后扩容？</li>
+<li>为什么禁用 <code>Executors</code> 快捷方法？分别有什么风险？</li>
+<li>线程数怎么估算？IO 密集与 CPU 密集的推导？</li>
+<li><code>shutdown</code> 与 <code>shutdownNow</code> 的区别？如何优雅停机（还要叠加 MQ 消费、Web 流量摘除）？</li>
+<li>四种拒绝策略与生产上的自定义策略。</li>
+<li><code>submit</code> 的异常去哪了？怎么兜住？</li>
+<li>ThreadLocal 内存泄漏的原理、为什么 key 要设计成弱引用、如何正确使用？</li>
+<li><code>CountDownLatch</code> vs <code>CyclicBarrier</code> 差异和使用陷阱？</li>
+<li>CompletableFuture 的异常处理、超时、线程池选择有哪些坑？</li>
+<li>ForkJoin 工作窃取解决了什么问题？和线程池的取舍？</li>
+<li>虚拟线程的原理、适用场景、当前限制（pinning / ThreadLocal / 池化）？</li>
+<li>如何保证”扣减库存不超卖”从 Java 层到 DB 层的完整方案？</li>
+</ol>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/%E5%B9%B6%E5%8F%91%E7%BC%96%E7%A8%8B/" rel="tag"># 并发编程</a>
+              <a href="/tags/Java/" rel="tag"># Java</a>
+              <a href="/tags/%E9%9D%A2%E8%AF%95/" rel="tag"># 面试</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/java/interview/05-concurrency-jmm-locks/" rel="prev" title="Java 面试 05：并发（上）线程、JMM 与锁">
+                  <i class="fa fa-angle-left"></i> Java 面试 05：并发（上）线程、JMM 与锁
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/java/interview/07-spring-springboot/" rel="next" title="Java 面试 07：Spring &#x2F; Spring Boot &#x2F; MyBatis">
+                  Java 面试 07：Spring / Spring Boot / MyBatis <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">my</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+    <span title="站点总字数">4.5m</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+    <span title="站点阅读时长">67:52</span>
+  </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+</body>
+</html>

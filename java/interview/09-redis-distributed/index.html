@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"my919.github.io","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="09 Redis 与分布式1. 数据结构与底层编码   类型 底层编码 典型应用 复杂度要点    String int &#x2F; embstr(≤44B) &#x2F; raw 缓存对象、计数器、分布式锁、session SDS 预分配，   Hash listpack(小) &#x2F; hashtable 对象字段级更新（比整对象 JSON 省） 字段少时用 listpack 省内存   List listpack">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Java 面试 09：Redis 与分布式">
+<meta property="og:url" content="https://my919.github.io/java/interview/09-redis-distributed/index.html">
+<meta property="og:site_name" content="my">
+<meta property="og:description" content="09 Redis 与分布式1. 数据结构与底层编码   类型 底层编码 典型应用 复杂度要点    String int &#x2F; embstr(≤44B) &#x2F; raw 缓存对象、计数器、分布式锁、session SDS 预分配，   Hash listpack(小) &#x2F; hashtable 对象字段级更新（比整对象 JSON 省） 字段少时用 listpack 省内存   List listpack">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-02T02:09:00.000Z">
+<meta property="article:modified_time" content="2026-12-02T14:19:51.319Z">
+<meta property="article:author" content="my">
+<meta property="article:tag" content="Java">
+<meta property="article:tag" content="Redis">
+<meta property="article:tag" content="面试">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://my919.github.io/java/interview/09-redis-distributed/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://my919.github.io/java/interview/09-redis-distributed/","path":"java/interview/09-redis-distributed/","title":"Java 面试 09：Redis 与分布式"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>Java 面试 09：Redis 与分布式 | my</title>
+  
+
+
+
+
+
+
+
+
+  
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hexo-generator-searchdb/1.5.0/search.js" integrity="sha256-xFC6PJ82SL9b3WkGjFavNiA9gm5z6UBxWPiu4CYjptg=" crossorigin="anonymous" defer></script>
+<script src="/js/third-party/search/local-search.js" defer></script>
+
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+
+
+
+  
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">true</script><script class="next-config" data-name="mathjax" type="application/json">{"enable":true,"tags":"ams","display_overflow":"scroll","js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-mml-chtml.js","integrity":"sha256-ihPtDDm7pTmSF9ViEsItlvsrBTsNkz0MOXMchzOwCQw="}}</script>
+<script src="/js/third-party/math/mathjax.js" defer></script>
+
+
+<style>
+.links-of-author-item a[href*="gitee.com"] i {
+  display: inline-block;
+  width: 1.25em;
+  height: 1.25em;
+  background: #C71D23;
+  border-radius: 3px;
+  position: relative;
+  vertical-align: middle;
+  line-height: 1.25em;
+  text-align: center;
+  font-size: 0.75em;
+  color: #fff;
+  font-weight: bold;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.links-of-author-item a[href*="gitee.com"] i::before {
+  content: "G";
+}
+.links-of-author-item a[href*="gitee.com"] i > * {
+  display: none;
+}
+</style>
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+<style>mjx-container[jax="SVG"] {
+  direction: ltr;
+}
+
+mjx-container[jax="SVG"] > svg {
+  overflow: visible;
+}
+
+mjx-container[jax="SVG"][display="true"] {
+  display: block;
+  text-align: center;
+  margin: 1em 0;
+}
+
+mjx-container[jax="SVG"][justify="left"] {
+  text-align: left;
+}
+
+mjx-container[jax="SVG"][justify="right"] {
+  text-align: right;
+}
+
+g[data-mml-node="merror"] > g {
+  fill: red;
+  stroke: red;
+}
+
+g[data-mml-node="merror"] > rect[data-background] {
+  fill: yellow;
+  stroke: none;
+}
+
+g[data-mml-node="mtable"] > line[data-line] {
+  stroke-width: 70px;
+  fill: none;
+}
+
+g[data-mml-node="mtable"] > rect[data-frame] {
+  stroke-width: 70px;
+  fill: none;
+}
+
+g[data-mml-node="mtable"] > .mjx-dashed {
+  stroke-dasharray: 140;
+}
+
+g[data-mml-node="mtable"] > .mjx-dotted {
+  stroke-linecap: round;
+  stroke-dasharray: 0,140;
+}
+
+g[data-mml-node="mtable"] > svg {
+  overflow: visible;
+}
+
+[jax="SVG"] mjx-tool {
+  display: inline-block;
+  position: relative;
+  width: 0;
+  height: 0;
+}
+
+[jax="SVG"] mjx-tool > mjx-tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+mjx-tool > mjx-tip {
+  display: inline-block;
+  padding: .2em;
+  border: 1px solid #888;
+  font-size: 70%;
+  background-color: #F8F8F8;
+  color: black;
+  box-shadow: 2px 2px 5px #AAAAAA;
+}
+
+g[data-mml-node="maction"][data-toggle] {
+  cursor: pointer;
+}
+
+mjx-status {
+  display: block;
+  position: fixed;
+  left: 1em;
+  bottom: 1em;
+  min-width: 25%;
+  padding: .2em .4em;
+  border: 1px solid #888;
+  font-size: 90%;
+  background-color: #F8F8F8;
+  color: black;
+}
+
+foreignObject[data-mjx-xml] {
+  font-family: initial;
+  line-height: normal;
+  overflow: visible;
+}
+
+.MathJax path {
+  stroke-width: 3;
+}
+
+mjx-container[display="true"] {
+  overflow: auto hidden;
+}
+
+mjx-container[display="true"] + br {
+  display: none;
+}
+</style></head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">my</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索引擎" role="button">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>标签</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>分类</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>归档</a></li><li class="menu-item menu-item-project"><a href="/project/" rel="section"><i class="fa fa-briefcase fa-fw"></i>项目</a></li><li class="menu-item menu-item-service"><a href="/service/" rel="section"><i class="fa fa-server fa-fw"></i>服务</a></li><li class="menu-item menu-item-springboot"><a href="/springboot/" rel="section"><i class="fa fa-leaf fa-fw"></i>SpringBoot</a></li><li class="menu-item menu-item-springcloudalibaba"><a href="/springcloudalibaba/" rel="section"><i class="fa fa-cloud fa-fw"></i>SpringCloudAlibaba</a></li><li class="menu-item menu-item-database"><a href="/database/" rel="section"><i class="fa fa-database fa-fw"></i>数据库</a></li><li class="menu-item menu-item-distributed"><a href="/distributed/" rel="section"><i class="fa fa-project-diagram fa-fw"></i>分布式</a></li><li class="menu-item menu-item-python"><a href="/python/" rel="section"><i class="fab fa-python fa-fw"></i>Python</a></li><li class="menu-item menu-item-java"><a href="/java/" rel="section"><i class="fab fa-java fa-fw"></i>Java</a></li><li class="menu-item menu-item-linux"><a href="/linux/" rel="section"><i class="fab fa-linux fa-fw"></i>Linux</a></li><li class="menu-item menu-item-redis"><a href="/redis/" rel="section"><i class="fa fa-bolt fa-fw"></i>Redis 缓存</a></li><li class="menu-item menu-item-golang"><a href="/golang/" rel="section"><i class="fa fa-code fa-fw"></i>Go 语言</a></li><li class="menu-item menu-item-jvm"><a href="/jvm/" rel="section"><i class="fa fa-coffee fa-fw"></i>JVM</a></li><li class="menu-item menu-item-c"><a href="/c/" rel="section"><i class="fa fa-file-code fa-fw"></i>C 语言</a></li><li class="menu-item menu-item-rust"><a href="/rust/" rel="section"><i class="fa fa-cog fa-fw"></i>Rust 语言</a></li><li class="menu-item menu-item-nodejs"><a href="/nodejs/" rel="section"><i class="fab fa-node-js fa-fw"></i>Node.js 全栈</a></li><li class="menu-item menu-item-algorithm"><a href="/algorithm/" rel="section"><i class="fa fa-code-branch fa-fw"></i>数据结构与算法</a></li><li class="menu-item menu-item-linear-algebra"><a href="/linear-algebra/" rel="section"><i class="fa fa-square-root-alt fa-fw"></i>MIT 线性代数</a></li><li class="menu-item menu-item-advanced-math"><a href="/advanced-math/" rel="section"><i class="fa fa-calculator fa-fw"></i>高等数学</a></li><li class="menu-item menu-item-concurrency"><a href="/concurrency/" rel="section"><i class="fa fa-random fa-fw"></i>并发编程</a></li><li class="menu-item menu-item-network"><a href="/network/" rel="section"><i class="fa fa-network-wired fa-fw"></i>计算机网络</a></li><li class="menu-item menu-item-realtime"><a href="/realtime/" rel="section"><i class="fa fa-broadcast-tower fa-fw"></i>实时通信</a></li><li class="menu-item menu-item-api"><a href="/api/" rel="section"><i class="fa fa-code fa-fw"></i>API 与接口</a></li><li class="menu-item menu-item-netty"><a href="/netty/" rel="section"><i class="fa fa-plug fa-fw"></i>Netty</a></li><li class="menu-item menu-item-mq"><a href="/mq/" rel="section"><i class="fa fa-exchange fa-fw"></i>消息队列</a></li><li class="menu-item menu-item-mysql"><a href="/mysql/" rel="section"><i class="fa fa-database fa-fw"></i>MySQL 深入</a></li><li class="menu-item menu-item-dal"><a href="/dal/" rel="section"><i class="fa fa-layer-group fa-fw"></i>数据访问层</a></li><li class="menu-item menu-item-search"><a href="/search/" rel="section"><i class="fa fa-search fa-fw"></i>搜索引擎</a></li><li class="menu-item menu-item-datascience"><a href="/datascience/" rel="section"><i class="fa fa-chart-bar fa-fw"></i>数据工程</a></li><li class="menu-item menu-item-design"><a href="/design/" rel="section"><i class="fa fa-cubes fa-fw"></i>设计模式</a></li><li class="menu-item menu-item-architecture"><a href="/architecture/" rel="section"><i class="fa fa-drafting-compass fa-fw"></i>系统架构</a></li><li class="menu-item menu-item-blockchain"><a href="/blockchain/" rel="section"><i class="fa fa-link fa-fw"></i>区块链</a></li><li class="menu-item menu-item-codereview"><a href="/codereview/" rel="section"><i class="fa fa-search fa-fw"></i>工程规范与代码质量</a></li><li class="menu-item menu-item-test"><a href="/test/" rel="section"><i class="fa fa-vial fa-fw"></i>自动化测试</a></li><li class="menu-item menu-item-docker"><a href="/docker/" rel="section"><i class="fab fa-docker fa-fw"></i>Docker 容器化</a></li><li class="menu-item menu-item-kubernetes"><a href="/kubernetes/" rel="section"><i class="fa fa-dharmachakra fa-fw"></i>云原生与 Kubernetes</a></li><li class="menu-item menu-item-devops"><a href="/devops/" rel="section"><i class="fa fa-infinity fa-fw"></i>DevOps 与平台工程</a></li><li class="menu-item menu-item-nginx"><a href="/nginx/" rel="section"><i class="fa fa-balance-scale fa-fw"></i>Nginx</a></li><li class="menu-item menu-item-observability"><a href="/observability/" rel="section"><i class="fa fa-chart-line fa-fw"></i>可观测与稳定性</a></li><li class="menu-item menu-item-performance"><a href="/performance/" rel="section"><i class="fa fa-tachometer-alt fa-fw"></i>性能优化</a></li><li class="menu-item menu-item-security"><a href="/security/" rel="section"><i class="fa fa-shield-alt fa-fw"></i>安全</a></li><li class="menu-item menu-item-tool"><a href="/tool/" rel="section"><i class="fa fa-tools fa-fw"></i>工具与效率</a></li><li class="menu-item menu-item-frontend"><a href="/frontend/" rel="section"><i class="fa fa-desktop fa-fw"></i>前端与移动端</a></li><li class="menu-item menu-item-vue"><a href="/vue/" rel="section"><i class="fab fa-vuejs fa-fw"></i>Vue</a></li><li class="menu-item menu-item-ai"><a href="/ai/" rel="section"><i class="fa fa-robot fa-fw"></i>人工智能</a></li><li class="menu-item menu-item-ai-engineering"><a href="/ai-engineering/" rel="section"><i class="fa fa-brain fa-fw"></i>AI 工程化</a></li><li class="menu-item menu-item-embedded"><a href="/embedded/" rel="section"><i class="fa fa-microchip fa-fw"></i>嵌入式与机器人</a></li><li class="menu-item menu-item-opencv"><a href="/opencv/" rel="section"><i class="fa fa-eye fa-fw"></i>OpenCV</a></li><li class="menu-item menu-item-video"><a href="/video/" rel="section"><i class="fa fa-video fa-fw"></i>音视频</a></li><li class="menu-item menu-item-management"><a href="/management/" rel="section"><i class="fa fa-users fa-fw"></i>职业与管理</a></li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>搜索引擎
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+      <div class="search-header">
+        <span class="search-icon">
+          <i class="fa fa-search"></i>
+        </span>
+        <div class="search-input-container">
+          <input autocomplete="off" autocapitalize="off" maxlength="80"
+                placeholder="搜索..." spellcheck="false"
+                type="search" class="search-input">
+        </div>
+        <span class="popup-btn-close" role="button">
+          <i class="fa fa-times-circle"></i>
+        </span>
+      </div>
+      <div class="search-result-container">
+        <div class="search-result-icon">
+          <i class="fa fa-spinner fa-pulse fa-5x"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-1"><a class="nav-link" href="#09-Redis-%E4%B8%8E%E5%88%86%E5%B8%83%E5%BC%8F"><span class="nav-number">1.</span> <span class="nav-text">09 Redis 与分布式</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E5%BA%95%E5%B1%82%E7%BC%96%E7%A0%81"><span class="nav-number">1.1.</span> <span class="nav-text">1. 数据结构与底层编码</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E8%BF%87%E6%9C%9F%E4%B8%8E%E5%86%85%E5%AD%98%E6%B7%98%E6%B1%B0"><span class="nav-number">1.2.</span> <span class="nav-text">2. 过期与内存淘汰</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-%E6%8C%81%E4%B9%85%E5%8C%96"><span class="nav-number">1.3.</span> <span class="nav-text">3. 持久化</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E9%AB%98%E5%8F%AF%E7%94%A8%E4%B8%8E%E9%9B%86%E7%BE%A4"><span class="nav-number">1.4.</span> <span class="nav-text">4. 高可用与集群</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E7%BC%93%E5%AD%98%E4%B8%89%E5%A4%A7%E9%97%AE%E9%A2%98"><span class="nav-number">1.5.</span> <span class="nav-text">5. 缓存三大问题</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%BC%93%E5%AD%98%E4%B8%8E%E6%95%B0%E6%8D%AE%E5%BA%93%E4%B8%80%E8%87%B4%E6%80%A7%EF%BC%88%E9%AB%98%E9%A2%91%E5%BC%80%E6%94%BE%E9%A2%98%EF%BC%89"><span class="nav-number">1.5.1.</span> <span class="nav-text">缓存与数据库一致性（高频开放题）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E5%88%86%E5%B8%83%E5%BC%8F%E9%94%81"><span class="nav-number">1.6.</span> <span class="nav-text">6. 分布式锁</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E5%88%86%E5%B8%83%E5%BC%8F%E7%90%86%E8%AE%BA"><span class="nav-number">1.7.</span> <span class="nav-text">7. 分布式理论</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%88%86%E5%B8%83%E5%BC%8F%E4%BA%8B%E5%8A%A1%E6%96%B9%E6%A1%88%E5%AF%B9%E7%85%A7"><span class="nav-number">1.7.1.</span> <span class="nav-text">分布式事务方案对照</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%88%86%E5%B8%83%E5%BC%8F-ID"><span class="nav-number">1.7.2.</span> <span class="nav-text">分布式 ID</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-%E9%99%90%E6%B5%81%E3%80%81%E7%86%94%E6%96%AD%E3%80%81%E9%99%8D%E7%BA%A7"><span class="nav-number">1.8.</span> <span class="nav-text">8. 限流、熔断、降级</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#9-%E6%B6%88%E6%81%AF%E9%98%9F%E5%88%97%EF%BC%88%E9%80%9A%E7%94%A8%E9%97%AE%E9%A2%98%EF%BC%8C%E9%9D%A2%E8%AF%95%E5%B8%B8%E5%92%8C-MQ-%E4%B8%80%E8%B5%B7%E9%97%AE%EF%BC%89"><span class="nav-number">1.9.</span> <span class="nav-text">9. 消息队列（通用问题，面试常和 MQ 一起问）</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#10-%E9%AB%98%E9%A2%91%E8%BF%BD%E9%97%AE%E6%B8%85%E5%8D%95"><span class="nav-number">1.10.</span> <span class="nav-text">10. 高频追问清单</span></a></li></ol></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">my</p>
+  <div class="site-description" itemprop="description"></div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">485</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">49</span>
+        <span class="site-state-item-name">分类</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">132</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author animated">
+      <span class="links-of-author-item">
+        <a href="https://github.com/my919" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;my919" rel="noopener me" target="_blank"><i class="fab fa-github fa-fw"></i>GitHub</a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="https://gitee.com/my919" title="Gitee → https:&#x2F;&#x2F;gitee.com&#x2F;my919" rel="noopener me" target="_blank"><i class="fab fa-gitee fa-fw"></i>Gitee</a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="mailto:yeal166@163.com" title="E-Mail → mailto:yeal166@163.com" rel="noopener me" target="_blank"><i class="fa fa-envelope fa-fw"></i>E-Mail</a>
+      </span>
+  </div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://my919.github.io/java/interview/09-redis-distributed/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="my">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="my">
+      <meta itemprop="description" content="">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="Java 面试 09：Redis 与分布式 | my">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          Java 面试 09：Redis 与分布式
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+      
+
+      <time title="创建时间：2026-12-02 10:09:00 / 修改时间：22:19:51" itemprop="dateCreated datePublished" datetime="2026-12-02T10:09:00+08:00">2026-12-02</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">分类于</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/Java/" itemprop="url" rel="index"><span itemprop="name">Java</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>7.2k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>7 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><h1 id="09-Redis-与分布式"><a href="#09-Redis-与分布式" class="headerlink" title="09 Redis 与分布式"></a>09 Redis 与分布式</h1><h2 id="1-数据结构与底层编码"><a href="#1-数据结构与底层编码" class="headerlink" title="1. 数据结构与底层编码"></a>1. 数据结构与底层编码</h2><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>底层编码</th>
+<th>典型应用</th>
+<th>复杂度要点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>String</td>
+<td>int / embstr(≤44B) / raw</td>
+<td>缓存对象、计数器、分布式锁、session</td>
+<td>SDS 预分配，<mjx-container class="MathJax" jax="SVG" overflow="overflow"><svg style="vertical-align: -0.561ex;" xmlns="http://www.w3.org/2000/svg" width="4.618ex" height="2.253ex" role="img" focusable="false" viewBox="0 -748 2041 996"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math" data-latex="O(1)"><g data-mml-node="mi" data-latex="O"><path data-c="1D442" d="M702 263C727 320 740 377 740 435C740 513 717 577 670 628C623 679 561 705 484 705C431 705 378 692 325 666C217 613 138 529 87 415C62 359 49 303 49 246C49 167 72 103 119 53C166 3 228-22 306-22C358-22 410-9 463 16C572 69 651 152 702 263M644 474C644 341 584 208 520 129C476 74 400 12 312 12C205 12 149 105 149 218C149 253 156 300 169 357C196 475 264 579 353 633C396 659 438 672 478 672C586 672 644 586 644 474Z"></path></g><g data-mml-node="mo" data-latex="(" transform="translate(763,0)"><path data-c="28" d="M318-248C327-248 332-243 332-234C332-231 330-227 327-223C275-183 233-117 202-26C175 53 161 131 161 208L161 292C161 369 175 447 202 526C233 617 275 683 327 723C330 726 332 730 332 734C332 743 327 748 318 748C317 748 314 747 311 745C251 699 201 631 160 540C121 453 101 371 101 292L101 208C101 129 121 47 160-40C201-131 251-199 311-245C314-247 317-248 318-248Z"></path></g><g data-mml-node="mn" data-latex="1" transform="translate(1152,0)"><path data-c="31" d="M269 666C228 624 168 603 89 603L89 564C141 564 184 572 217 588L217 82C217 64 213 52 204 47C195 42 170 39 130 39L95 39L95 0C120 2 174 3 257 3C340 3 394 2 419 0L419 39L384 39C343 39 318 42 310 47C302 52 297 64 297 82L297 636C297 660 295 666 269 666Z"></path></g><g data-mml-node="mo" data-latex=")" transform="translate(1652,0)"><path data-c="29" d="M78-245C138-199 188-131 229-40C268 47 288 129 288 208L288 292C288 371 268 453 229 540C188 631 138 699 78 745C75 747 72 748 71 748C62 748 57 743 57 734C57 730 59 726 62 723C114 683 156 617 187 526C214 447 228 369 228 292L228 208C228 131 214 53 187-26C156-117 114-183 62-223C59-227 57-231 57-234C57-243 62-248 71-248C72-248 75-247 78-245Z"></path></g></g></g></svg></mjx-container></td>
+</tr>
+<tr>
+<td>Hash</td>
+<td>listpack(小) / hashtable</td>
+<td>对象字段级更新（比整对象 JSON 省）</td>
+<td>字段少时用 listpack 省内存</td>
+</tr>
+<tr>
+<td>List</td>
+<td>listpack / quicklist(双向链表+listpack)</td>
+<td>简单队列、最新 N 条</td>
+<td><code>LINDEX</code> <mjx-container class="MathJax" jax="SVG" overflow="overflow"><svg style="vertical-align: -0.561ex;" xmlns="http://www.w3.org/2000/svg" width="4.844ex" height="2.253ex" role="img" focusable="false" viewBox="0 -748 2141 996"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math" data-latex="O(n)"><g data-mml-node="mi" data-latex="O"><path data-c="1D442" d="M702 263C727 320 740 377 740 435C740 513 717 577 670 628C623 679 561 705 484 705C431 705 378 692 325 666C217 613 138 529 87 415C62 359 49 303 49 246C49 167 72 103 119 53C166 3 228-22 306-22C358-22 410-9 463 16C572 69 651 152 702 263M644 474C644 341 584 208 520 129C476 74 400 12 312 12C205 12 149 105 149 218C149 253 156 300 169 357C196 475 264 579 353 633C396 659 438 672 478 672C586 672 644 586 644 474Z"></path></g><g data-mml-node="mo" data-latex="(" transform="translate(763,0)"><path data-c="28" d="M318-248C327-248 332-243 332-234C332-231 330-227 327-223C275-183 233-117 202-26C175 53 161 131 161 208L161 292C161 369 175 447 202 526C233 617 275 683 327 723C330 726 332 730 332 734C332 743 327 748 318 748C317 748 314 747 311 745C251 699 201 631 160 540C121 453 101 371 101 292L101 208C101 129 121 47 160-40C201-131 251-199 311-245C314-247 317-248 318-248Z"></path></g><g data-mml-node="mi" data-latex="n" transform="translate(1152,0)"><path data-c="1D45B" d="M537 137C514 58 481 18 440 18C427 18 420 28 420 47C420 61 426 84 438 115C478 224 498 296 498 333C498 403 451 442 381 442C322 442 271 416 230 363C222 407 187 442 136 442C80 442 58 390 44 345C34 313 29 294 29 287C29 278 34 273 45 273C50 273 53 274 56 276C61 285 64 292 65 299C83 375 106 413 133 413C151 413 160 399 160 371C160 358 155 331 144 290L87 63C84 50 78 24 78 19C78-1 89-11 111-11C130-11 144-1 151 19C153 24 159 49 170 92L191 181L221 295C232 318 249 341 270 365C299 397 335 413 378 413C411 413 427 391 427 348C427 310 406 234 363 120C356 102 353 87 353 74C353 25 390-11 438-11C482-11 517 14 542 64C561 104 571 131 571 144C571 153 566 158 555 158C552 158 537 149 537 137Z"></path></g><g data-mml-node="mo" data-latex=")" transform="translate(1752,0)"><path data-c="29" d="M78-245C138-199 188-131 229-40C268 47 288 129 288 208L288 292C288 371 268 453 229 540C188 631 138 699 78 745C75 747 72 748 71 748C62 748 57 743 57 734C57 730 59 726 62 723C114 683 156 617 187 526C214 447 228 369 228 292L228 208C228 131 214 53 187-26C156-117 114-183 62-223C59-227 57-231 57-234C57-243 62-248 71-248C72-248 75-247 78-245Z"></path></g></g></g></svg></mjx-container>，<code>LTRIM</code> 控长</td>
+</tr>
+<tr>
+<td>Set</td>
+<td>intset / listpack / hashtable</td>
+<td>去重、交并差（共同好友）</td>
+<td><code>SISMEMBER</code> <mjx-container class="MathJax" jax="SVG" overflow="overflow"><svg style="vertical-align: -0.561ex;" xmlns="http://www.w3.org/2000/svg" width="4.618ex" height="2.253ex" role="img" focusable="false" viewBox="0 -748 2041 996"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math" data-latex="O(1)"><g data-mml-node="mi" data-latex="O"><path data-c="1D442" d="M702 263C727 320 740 377 740 435C740 513 717 577 670 628C623 679 561 705 484 705C431 705 378 692 325 666C217 613 138 529 87 415C62 359 49 303 49 246C49 167 72 103 119 53C166 3 228-22 306-22C358-22 410-9 463 16C572 69 651 152 702 263M644 474C644 341 584 208 520 129C476 74 400 12 312 12C205 12 149 105 149 218C149 253 156 300 169 357C196 475 264 579 353 633C396 659 438 672 478 672C586 672 644 586 644 474Z"></path></g><g data-mml-node="mo" data-latex="(" transform="translate(763,0)"><path data-c="28" d="M318-248C327-248 332-243 332-234C332-231 330-227 327-223C275-183 233-117 202-26C175 53 161 131 161 208L161 292C161 369 175 447 202 526C233 617 275 683 327 723C330 726 332 730 332 734C332 743 327 748 318 748C317 748 314 747 311 745C251 699 201 631 160 540C121 453 101 371 101 292L101 208C101 129 121 47 160-40C201-131 251-199 311-245C314-247 317-248 318-248Z"></path></g><g data-mml-node="mn" data-latex="1" transform="translate(1152,0)"><path data-c="31" d="M269 666C228 624 168 603 89 603L89 564C141 564 184 572 217 588L217 82C217 64 213 52 204 47C195 42 170 39 130 39L95 39L95 0C120 2 174 3 257 3C340 3 394 2 419 0L419 39L384 39C343 39 318 42 310 47C302 52 297 64 297 82L297 636C297 660 295 666 269 666Z"></path></g><g data-mml-node="mo" data-latex=")" transform="translate(1652,0)"><path data-c="29" d="M78-245C138-199 188-131 229-40C268 47 288 129 288 208L288 292C288 371 268 453 229 540C188 631 138 699 78 745C75 747 72 748 71 748C62 748 57 743 57 734C57 730 59 726 62 723C114 683 156 617 187 526C214 447 228 369 228 292L228 208C228 131 214 53 187-26C156-117 114-183 62-223C59-227 57-231 57-234C57-243 62-248 71-248C72-248 75-247 78-245Z"></path></g></g></g></svg></mjx-container></td>
+</tr>
+<tr>
+<td>ZSet</td>
+<td>listpack / skiplist+dict</td>
+<td>排行榜、延迟队列、限流</td>
+<td>跳表 <mjx-container class="MathJax" jax="SVG" overflow="overflow"><svg style="vertical-align: -0.561ex;" xmlns="http://www.w3.org/2000/svg" width="8.112ex" height="2.253ex" role="img" focusable="false" viewBox="0 -748 3585.7 996"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math" data-latex="O(\log n)"><g data-mml-node="mi" data-latex="O"><path data-c="1D442" d="M702 263C727 320 740 377 740 435C740 513 717 577 670 628C623 679 561 705 484 705C431 705 378 692 325 666C217 613 138 529 87 415C62 359 49 303 49 246C49 167 72 103 119 53C166 3 228-22 306-22C358-22 410-9 463 16C572 69 651 152 702 263M644 474C644 341 584 208 520 129C476 74 400 12 312 12C205 12 149 105 149 218C149 253 156 300 169 357C196 475 264 579 353 633C396 659 438 672 478 672C586 672 644 586 644 474Z"></path></g><g data-mml-node="mo" data-latex="(" transform="translate(763,0)"><path data-c="28" d="M318-248C327-248 332-243 332-234C332-231 330-227 327-223C275-183 233-117 202-26C175 53 161 131 161 208L161 292C161 369 175 447 202 526C233 617 275 683 327 723C330 726 332 730 332 734C332 743 327 748 318 748C317 748 314 747 311 745C251 699 201 631 160 540C121 453 101 371 101 292L101 208C101 129 121 47 160-40C201-131 251-199 311-245C314-247 317-248 318-248Z"></path></g><g data-mml-node="mi" data-latex="\log" transform="translate(1152,0)"><path data-c="6C" d="M144 3L255 0L255 39C219 39 197 40 190 44C183 48 180 60 180 79L180 694L33 683L33 645C68 645 90 642 97 636C104 630 108 616 108 593L108 79C108 60 105 48 98 44C91 40 69 39 33 39L33 0Z"></path><path data-c="6F" d="M249-11C311-11 363 11 406 55C449 99 471 152 471 214C471 277 450 332 408 378C366 424 313 448 250 448C187 448 135 424 92 378C49 332 28 277 28 214C28 152 49 99 92 55C135 11 188-11 249-11M250 21C202 21 166 42 141 85C125 113 117 159 117 222C117 283 125 327 140 355C164 398 200 419 249 419C296 419 332 398 357 357C374 329 382 284 382 222C382 106 348 21 250 21Z" transform="translate(278,0)"></path><path data-c="67" d="M431 453C393 453 358 438 326 408C296 431 262 442 223 442C137 442 59 378 59 294C59 252 74 218 104 192C85 168 75 141 75 110C75 72 88 43 113 24C71 10 28-26 28-77C28-120 56-154 111-178C153-197 199-206 249-206C300-206 347-197 389-178C444-154 471-120 471-75C471-22 449 17 405 42C359 67 308 70 234 70C190 70 166 70 161 71C133 75 113 102 113 133C113 148 117 162 126 174C154 155 186 145 223 145C309 145 386 209 386 293C386 332 373 364 347 389C372 412 399 423 428 423C423 418 420 410 420 400C420 378 431 367 453 367C474 367 485 378 485 401C485 432 461 453 431 453M223 411C277 411 304 372 304 294C304 215 277 175 223 175C168 175 141 214 141 293C141 372 168 411 223 411M164 4L222 4C274 4 316 1 348-6C391-15 412-39 412-77C412-109 392-134 352-153C321-168 287-175 250-175C214-175 180-168 148-153C107-134 87-109 87-77C87-35 123 4 164 4Z" transform="translate(778,0)"></path></g><g data-mml-node="mo" transform="translate(2430,0)"><path data-c="2061" d=""></path></g><g data-mml-node="mi" data-latex="n" transform="translate(2596.7,0)"><path data-c="1D45B" d="M537 137C514 58 481 18 440 18C427 18 420 28 420 47C420 61 426 84 438 115C478 224 498 296 498 333C498 403 451 442 381 442C322 442 271 416 230 363C222 407 187 442 136 442C80 442 58 390 44 345C34 313 29 294 29 287C29 278 34 273 45 273C50 273 53 274 56 276C61 285 64 292 65 299C83 375 106 413 133 413C151 413 160 399 160 371C160 358 155 331 144 290L87 63C84 50 78 24 78 19C78-1 89-11 111-11C130-11 144-1 151 19C153 24 159 49 170 92L191 181L221 295C232 318 249 341 270 365C299 397 335 413 378 413C411 413 427 391 427 348C427 310 406 234 363 120C356 102 353 87 353 74C353 25 390-11 438-11C482-11 517 14 542 64C561 104 571 131 571 144C571 153 566 158 555 158C552 158 537 149 537 137Z"></path></g><g data-mml-node="mo" data-latex=")" transform="translate(3196.7,0)"><path data-c="29" d="M78-245C138-199 188-131 229-40C268 47 288 129 288 208L288 292C288 371 268 453 229 540C188 631 138 699 78 745C75 747 72 748 71 748C62 748 57 743 57 734C57 730 59 726 62 723C114 683 156 617 187 526C214 447 228 369 228 292L228 208C228 131 214 53 187-26C156-117 114-183 62-223C59-227 57-231 57-234C57-243 62-248 71-248C72-248 75-247 78-245Z"></path></g></g></g></svg></mjx-container>，<strong>为什么跳表不用红黑树：范围查询方便、实现简单、并发友好</strong></td>
+</tr>
+<tr>
+<td>Bitmap</td>
+<td>String</td>
+<td>签到、活跃标记（1 亿用户 = 12MB）</td>
+<td><code>SETBIT</code> 内部会分配整个字符串长度</td>
+</tr>
+<tr>
+<td>HyperLogLog</td>
+<td>String</td>
+<td>UV 统计（12KB 记 <mjx-container class="MathJax" jax="SVG" overflow="overflow"><svg style="vertical-align: 0;" xmlns="http://www.w3.org/2000/svg" width="2.919ex" height="1.904ex" role="img" focusable="false" viewBox="0 -841.7 1290.1 841.7"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math" data-latex="2^{64}"><g data-mml-node="msup" data-latex="2^{64}"><g data-mml-node="mn" data-latex="2"><path data-c="32" d="M237 666C186 666 143 648 106 612C69 576 50 534 50 483C50 449 75 424 106 424C136 424 161 450 161 480C161 513 137 536 105 536C102 536 100 536 98 535C117 584 161 627 224 627C306 627 352 556 352 470C352 403 318 331 250 255L62 43C49 28 50 29 50 0L421 0L450 180L417 180C409 129 402 100 396 91C391 86 361 84 306 84L139 84L236 179C304 243 390 312 419 365C439 400 449 435 449 470C449 588 357 666 237 666Z"></path></g><g data-mml-node="TeXAtom" transform="translate(533,363) scale(0.707)" data-latex="{64}" data-mjx-texclass="ORD"><g data-mml-node="mn" data-latex="64"><path data-c="36" d="M383 504C416 504 432 521 432 555C432 627 378 666 304 666C221 666 155 627 106 548C63 480 42 403 42 316C42 189 65 100 112 47C152 1 198-22 251-22C312-22 362 1 401 47C438 91 457 144 457 205C457 266 439 318 403 361C365 407 316 431 257 431C205 431 165 402 138 346L138 352C138 465 166 561 226 605C252 624 279 633 306 633C342 633 368 623 385 602C351 602 334 583 334 553C334 525 355 504 383 504M344 340C355 317 361 272 361 206C361 141 356 98 345 76C325 35 294 14 251 14C222 14 200 24 184 44C171 60 162 74 158 85C146 116 140 163 140 227C140 255 144 282 151 308C164 355 201 399 256 399C295 399 325 379 344 340Z"></path><path data-c="34" d="M353 677C344 677 336 672 330 663L28 199L28 163L289 163L289 81C289 63 285 51 278 46C271 41 252 39 219 39L194 39L194 0C223 2 269 3 331 3C393 3 439 2 468 0L468 39L443 39C410 39 391 41 384 46C377 51 373 63 373 81L373 163L471 163L471 202L373 202L373 660C373 670 366 677 353 677M295 553L295 202L67 202Z" transform="translate(500,0)"></path></g></g></g></g></g></svg></mjx-container> 基数）</td>
+<td>标准误差 0.81%，<strong>不是精确值</strong></td>
+</tr>
+<tr>
+<td>GEO</td>
+<td>ZSet</td>
+<td>附近的人</td>
+<td>经纬度转 52 位 geohash 作 score</td>
+</tr>
+<tr>
+<td>Stream</td>
+<td>radix tree + listpack</td>
+<td>消息队列（带 ACK、消费者组）</td>
+<td>5.0+，比 Pub/Sub 可靠</td>
+</tr>
+<tr>
+<td>Module</td>
+<td>TairString/RedisBloom/RediSearch</td>
+<td>布隆、JSON、时序</td>
+<td>需要额外部署</td>
+</tr>
+</tbody></table>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># 三个必须知道的"类型混淆"错误</span></span><br><span class="line">WRONGTYPE Operation against a key holding the wrong kind of value</span><br><span class="line"><span class="comment"># 【坑】同一个 key 被不同代码路径写成不同类型（先 set 再 hset），排查靠 MEMORY USAGE / TYPE</span></span><br><span class="line"></span><br><span class="line"><span class="comment"># 大 key / 热 key</span></span><br><span class="line">redis-cli --bigkeys</span><br><span class="line">redis-cli --hotkeys            <span class="comment"># 需要 maxmemory-policy=allkeys-lfu</span></span><br><span class="line">MEMORY USAGE key SAMPLES 10</span><br><span class="line"><span class="comment"># 判断阈值（经验）：String &gt; 10KB，集合元素 &gt; 5000 个</span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<strong>删除大 key 用 UNLINK（异步）而不是 DEL</strong>；DEL 一个百万元素的 hash 会阻塞主线程数秒 -&gt; 全线超时。</li>
+<li>【坑】<code>KEYS *</code> 是 <mjx-container class="MathJax" jax="SVG" overflow="overflow"><svg style="vertical-align: -0.561ex;" xmlns="http://www.w3.org/2000/svg" width="5.48ex" height="2.253ex" role="img" focusable="false" viewBox="0 -748 2422 996"><g stroke="currentColor" fill="currentColor" stroke-width="0" transform="scale(1,-1)"><g data-mml-node="math" data-latex="O(N)"><g data-mml-node="mi" data-latex="O"><path data-c="1D442" d="M702 263C727 320 740 377 740 435C740 513 717 577 670 628C623 679 561 705 484 705C431 705 378 692 325 666C217 613 138 529 87 415C62 359 49 303 49 246C49 167 72 103 119 53C166 3 228-22 306-22C358-22 410-9 463 16C572 69 651 152 702 263M644 474C644 341 584 208 520 129C476 74 400 12 312 12C205 12 149 105 149 218C149 253 156 300 169 357C196 475 264 579 353 633C396 659 438 672 478 672C586 672 644 586 644 474Z"></path></g><g data-mml-node="mo" data-latex="(" transform="translate(763,0)"><path data-c="28" d="M318-248C327-248 332-243 332-234C332-231 330-227 327-223C275-183 233-117 202-26C175 53 161 131 161 208L161 292C161 369 175 447 202 526C233 617 275 683 327 723C330 726 332 730 332 734C332 743 327 748 318 748C317 748 314 747 311 745C251 699 201 631 160 540C121 453 101 371 101 292L101 208C101 129 121 47 160-40C201-131 251-199 311-245C314-247 317-248 318-248Z"></path></g><g data-mml-node="mi" data-latex="N" transform="translate(1152,0)"><path data-c="1D441" d="M864 683C845 683 783 680 764 680C745 680 682 683 663 683C648 683 641 675 641 659C641 650 648 645 663 644C705 644 726 631 726 605C726 599 725 592 724 585L616 157L401 662C393 681 391 683 366 683L233 683C209 683 200 681 200 659C200 649 211 644 232 644C274 644 295 643 296 640L163 110C154 71 131 49 95 42C69 39 39 43 39 15C39 5 45 0 56 0C74 0 136 3 155 3C174 3 238 0 257 0C272 0 279 8 279 24C279 33 271 38 255 39C214 40 194 53 194 78C194 83 195 90 197 100L326 611L576 21C582 7 590 0 599 0C608 0 614 8 618 24L757 574C770 625 798 643 860 644C874 645 881 653 881 669C878 678 877 683 864 683Z"></path></g><g data-mml-node="mo" data-latex=")" transform="translate(2033,0)"><path data-c="29" d="M78-245C138-199 188-131 229-40C268 47 288 129 288 208L288 292C288 371 268 453 229 540C188 631 138 699 78 745C75 747 72 748 71 748C62 748 57 743 57 734C57 730 59 726 62 723C114 683 156 617 187 526C214 447 228 369 228 292L228 208C228 131 214 53 187-26C156-117 114-183 62-223C59-227 57-231 57-234C57-243 62-248 71-248C72-248 75-247 78-245Z"></path></g></g></g></svg></mjx-container> 阻塞命令，生产禁用（改名/<code>--sandbox</code>），一律用 <code>SCAN</code> 游标（<strong>注意 SCAN 不保证不漏：只在稳定数据集保证；且可能重复返回</strong>）。</li>
+<li>【坑】<code>FLUSHALL ASYNC</code> vs <code>SYNC</code>；6.2 的 <code>LAZYFREE</code> 配置。</li>
+<li>【坑】<code>HGETALL</code>/<code>SMEMBERS</code> 在大 hash 上一次性返回会打爆网络和内存 -&gt; <code>HSCAN</code>。</li>
+<li>【坑】Lua 脚本里不能出现随机命令/时间命令（<code>TIME</code>、<code>RANDOMKEY</code>、<code>SRANDMEMBER</code>），3.2 前还会因非确定性导致主从不一致；脚本要短，长脚本等价于阻塞单线程。</li>
+</ul>
+<h2 id="2-过期与内存淘汰"><a href="#2-过期与内存淘汰" class="headerlink" title="2. 过期与内存淘汰"></a>2. 过期与内存淘汰</h2><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">过期删除策略 = 惰性删除（访问时检查）+ 定期删除（每秒 10 次随机抽样，有 TTL 的 key 删掉过期的）</span><br><span class="line">             -&gt; 两者都不能保证及时清理，所以还需要 maxmemory-policy 兜底</span><br><span class="line">淘汰策略 8 种：</span><br><span class="line">noeviction（默认，写报错 OOM command）</span><br><span class="line">allkeys-lru / allkeys-lfu / allkeys-random</span><br><span class="line">volatile-lru / volatile-lfu / volatile-random / volatile-ttl</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】Redis 的 LRU/LFU 是<strong>近似</strong>的：随机采样 N 个 key（<code>maxmemory-samples</code>，默认 5）比较空闲时间/计数器，不维护全局链表（省内存）。</li>
+<li>【坑】用 Redis 当缓存却选了 <code>noeviction</code> -&gt; 内存满后 <code>OOM command not allowed when used memory &gt; 'maxmemory'</code>，写入全挂（事故型问题）。</li>
+<li>【坑】只给部分 key 设 TTL -&gt; <code>volatile-*</code> 策略在”过期 key 少于内存需求”时依然会 OOM。缓存统一走 <code>allkeys-lru/lfu</code>，非缓存数据（锁、计数器）单独实例。</li>
+<li>【坑】<code>SET key val EX</code> 用秒；<code>PEXPIRE</code> 毫秒。别用 <code>SETEX</code> 之后再 <code>EXPIRE</code>（非原子）。</li>
+</ul>
+<h2 id="3-持久化"><a href="#3-持久化" class="headerlink" title="3. 持久化"></a>3. 持久化</h2><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">RDB：fork 子进程写快照（COW） -&gt; 恢复快、可能丢最后一次快照后的数据</span><br><span class="line">       【坑】fork 瞬间要复制页表；大堆 + 写密集 -&gt; COW 导致内存翻倍甚至 OOM/延迟尖刺</span><br><span class="line">       【坑】save 999 1 这种同步保存会阻塞主线程，生产禁用；用 BGSAVE</span><br><span class="line">AOF：每条写命令追加（appendfsync everysec 是默认折中）-&gt; 丢数据少，文件大、恢复慢</span><br><span class="line">       重写（rewrite）：生成最小命令集，基于当前内存快照</span><br><span class="line">混合持久化（4.0+，aof-use-rdb-preamble yes）：AOF 重写时先写 RDB 体 + 增量命令 -&gt; 兼顾恢复速度与数据安全</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<code>appendfsync always</code> 性能断崖（每命令 fsync），生产基本都用 <code>everysec</code>。</li>
+<li>【坑】关闭 RDB（<code>save ""</code>）+ AOF 时，<strong>AOF 损坏就彻底没数据</strong>；两者都开 + 副本 + 定期备份导出才是完整方案。</li>
+<li>【坑】<code>FLUSHALL</code> 也会写进 AOF，恢复时会重放 -&gt; 误删后即使有 AOF 也会执行删除，必须靠备份文件。</li>
+</ul>
+<h2 id="4-高可用与集群"><a href="#4-高可用与集群" class="headerlink" title="4. 高可用与集群"></a>4. 高可用与集群</h2><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">主从：全量（replconf -&gt; psync -&gt; RDB 传输 -&gt; 命令缓冲重放）+ 增量（repl_backlog 环形缓冲）</span><br><span class="line">      【坑】复制是异步 -&gt; 主挂丢数据；sentinel 故障转移期间也可能脑裂</span><br><span class="line">Sentinel：监控 + 自动故障转移 + 客户端发现（多数派投票、leader sentinel 执行）</span><br><span class="line">Cluster：16384 个 slot，哈希分片；gossip 协议；MOVED/ASK 重定向；副本读</span><br><span class="line">      【坑】跨 slot 的多 key 操作（MSET/事务/Lua）不支持，除非用 hash tag {uid}</span><br><span class="line">      【坑】hash tag 用不好会造成数据倾斜（大部分 key 落在同一 slot）</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】客户端拿到 <code>MOVED</code> 后必须更新路由表；用 JedisCluster/Lettuce 而不是自己拼。</li>
+<li>【坑】Cluster 下 <code>SELECT 1..15</code> 不可用（只有 db0）；<code>SCAN</code> 需要在每个分片上分别执行（客户端库负责聚合）。</li>
+<li>【坑】主从 + 哨兵不等于高可用数据安全：<strong>关闭持久化 + 哨兵重启 = 数据全丢</strong>（真实事故）。</li>
+</ul>
+<h2 id="5-缓存三大问题"><a href="#5-缓存三大问题" class="headerlink" title="5. 缓存三大问题"></a>5. 缓存三大问题</h2><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 缓存穿透：查不存在的 key（大量打 DB）</span></span><br><span class="line"><span class="comment">// 解决：缓存空值(短 TTL) + 布隆过滤器 + 参数校验 + 高频不存在 key 限流</span></span><br><span class="line"><span class="comment">// 【坑】布隆过滤器有误判（说有未必有，说无一定无）；删除困难 -&gt; 用 Cuckoo/Scalable Bloom，或定期重建</span></span><br><span class="line"></span><br><span class="line"><span class="comment">// 缓存击穿：热点 key 过期瞬间大量请求打到 DB</span></span><br><span class="line"><span class="comment">// 解决：互斥锁重建（只放一个线程回源）/ 逻辑过期（value 里带 expireTime，异步刷新）/ 热点 key 永不过期</span></span><br><span class="line"><span class="type">boolean</span> <span class="variable">ok</span> <span class="operator">=</span> redis.setnx(<span class="string">"lock:key"</span>, <span class="string">"1"</span>, SetParams.setParams().nx().px(<span class="number">5000</span>));</span><br><span class="line"><span class="keyword">if</span> (ok) { <span class="keyword">try</span> { reload(); } <span class="keyword">finally</span> { releaseLockWithLua(); } }</span><br><span class="line"><span class="keyword">else</span> { Thread.sleep(<span class="number">50</span>); <span class="keyword">return</span> get(); }   <span class="comment">// 短暂重试；或直接返回旧值</span></span><br><span class="line"></span><br><span class="line"><span class="comment">// 缓存雪崩：大面积 key 同时过期 / Redis 整体宕机</span></span><br><span class="line"><span class="comment">// 解决：TTL 加随机抖动（base + random(0,300s)）+ 多级缓存（本地 Caffeine + Redis）</span></span><br><span class="line"><span class="comment">//      + 熔断降级（Sentinel/Resilience4j）+ Redis 高可用 + 限流</span></span><br></pre></td></tr></table></figure>
+
+<h3 id="缓存与数据库一致性（高频开放题）"><a href="#缓存与数据库一致性（高频开放题）" class="headerlink" title="缓存与数据库一致性（高频开放题）"></a>缓存与数据库一致性（高频开放题）</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">推荐：Cache-Aside + 更新时 "先写 DB，再删缓存"（不是"先删缓存再写库"，并发下会被旧值回填）</span><br><span class="line">进阶：延迟双删（写库后删、睡 N ms 再删）—— 不严谨，N 无法确定</span><br><span class="line">正确性最高：订阅 binlog（Canal）异步删缓存 + 消息重试保证最终一致</span><br><span class="line">危险做法：更新缓存（并发写导致旧值覆盖新值 + 计算成本高）</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】”先删缓存再更新库”的失败序列：A 删缓存 -&gt; B 读缓存 miss -&gt; B 读旧库值 -&gt; B 回填旧值 -&gt; A 更新库。结果缓存是脏数据（TTL 内一直错）。</li>
+<li>【坑】删缓存失败怎么办？-&gt; 重试队列 / binlog 订阅兜底，不能只靠 try-catch 打日志。</li>
+<li>【坑】主从延迟下”写后立即读”可能读到旧值 -&gt; 读自己的写走主库或会话粘性。</li>
+</ul>
+<h2 id="6-分布式锁"><a href="#6-分布式锁" class="headerlink" title="6. 分布式锁"></a>6. 分布式锁</h2><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 标准加锁（Redisson 或直接 Lua）</span></span><br><span class="line"><span class="comment">// 1) 必须 SET key value NX PX 30000    —— 原子地"不存在才写 + 过期时间"</span></span><br><span class="line"><span class="comment">//    【坑】setnx 之后再 expire 不是原子的，中间宕机 -&gt; 永久锁</span></span><br><span class="line"><span class="comment">// 2) value = 唯一标识（UUID + 线程 ID）</span></span><br><span class="line"><span class="comment">//    【坑】解锁必须校验持有者，否则会删掉别人的锁：A 超时后 B 加锁，A 执行完把 B 的锁删了</span></span><br><span class="line"><span class="comment">// 3) 解锁用 Lua 保证"判断 + 删除"原子</span></span><br><span class="line"><span class="keyword">if</span> redis.call(<span class="string">"get"</span>, KEYS[<span class="number">1</span>]) == ARGV[<span class="number">1</span>] then <span class="keyword">return</span> redis.call(<span class="string">"del"</span>, KEYS[<span class="number">1</span>]) <span class="keyword">else</span> <span class="keyword">return</span> <span class="number">0</span> end</span><br></pre></td></tr></table></figure>
+
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 4) 看门狗（Watchdog）续期：Redisson 默认 30s 锁，每 10s 检查业务是否还在执行并续期</span></span><br><span class="line"><span class="comment">//    【坑】自建锁没续期 -&gt; 业务超过 TTL 后锁被抢，两个线程同时执行（超卖/重复扣款）</span></span><br><span class="line"><span class="comment">//    【坑】续期也不能解决一切：GC STW 或网络分区导致"你以为还持有，其实已过期"</span></span><br><span class="line"><span class="comment">// 5) 可重入：hash 结构 field=线程标识, value=重入次数（Redisson 用 ZSET/HASH 实现）</span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<strong>Redlock 的争议</strong>：多实例（6 节点，过半加锁）在时钟漂移、进程暂停下仍不安全（Martin Kleppmann 的批评）。结论性回答：”锁只用于提升效率（防止重复劳动）时 Redis 单实例足够；锁用于保证正确性（钱、库存）时应该用数据库唯一约束/乐观锁/状态机，或用 etcd/ZooKeeper（基于 consensus + fencing token）。”</li>
+<li>【坑】 fencing token：拿到锁后带单调递增编号，存储端拒绝旧编号的写——这是解决”锁过期后仍执行”的根本手段，面试提到即加分。</li>
+<li>【坑】业务耗时不确定时，宁可把 TTL 设长 + 幂等兜底，也不要指望续期解决全部问题。</li>
+</ul>
+<h2 id="7-分布式理论"><a href="#7-分布式理论" class="headerlink" title="7. 分布式理论"></a>7. 分布式理论</h2><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">CAP：分区容错 P 在分布式下必然发生 -&gt; 实际是 C 与 A 的取舍</span><br><span class="line">     CP：ZK/etcd/Redis 半同步? / MySQL 半同步   AP：Eureka、Dynamo、缓存、DNS</span><br><span class="line">BASE：Basically Available、Soft state、Eventually consistent</span><br><span class="line">一致性协议：2PC（同步阻塞、协调者单点）、3PC、Raft（Leader 选举 + 日志复制 + 多数派）、Paxos</span><br></pre></td></tr></table></figure>
+
+<h3 id="分布式事务方案对照"><a href="#分布式事务方案对照" class="headerlink" title="分布式事务方案对照"></a>分布式事务方案对照</h3><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>一致性</th>
+<th>性能</th>
+<th>侵入性</th>
+<th>适用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>2PC / XA（Seata AT 之外的 XA）</td>
+<td>强</td>
+<td>低（同步阻塞）</td>
+<td>低</td>
+<td>传统单体拆库、金融账务</td>
+</tr>
+<tr>
+<td>Seata AT</td>
+<td>最终（自动补偿）</td>
+<td>中</td>
+<td>低（写 undo_log + 全局锁）</td>
+<td>微服务 CRUD，默认选型</td>
+</tr>
+<tr>
+<td>TCC</td>
+<td>最终（业务定义 Try/Confirm/Cancel）</td>
+<td>高</td>
+<td>高（三份代码 + 幂等 + 空回滚 + 悬挂）</td>
+<td>资金、高并发核心链路</td>
+</tr>
+<tr>
+<td>本地消息表 / 事务性发件箱</td>
+<td>最终</td>
+<td>高</td>
+<td>中</td>
+<td>跨服务通知（推荐首选，简单可靠）</td>
+</tr>
+<tr>
+<td>RocketMQ 事务消息</td>
+<td>最终</td>
+<td>高</td>
+<td>中</td>
+<td>已有 MQ 基建</td>
+</tr>
+<tr>
+<td>最大努力通知 + 对账</td>
+<td>弱</td>
+<td>高</td>
+<td>低</td>
+<td>支付回调、对外开放</td>
+</tr>
+</tbody></table>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 事务性发件箱（最实用的方案，面试可作为"我会怎么做"的答案）</span></span><br><span class="line"><span class="meta">@Transactional</span></span><br><span class="line"><span class="type">void</span> <span class="title function_">createOrder</span><span class="params">(Order o)</span> {</span><br><span class="line">    orderRepo.save(o);</span><br><span class="line">    outboxRepo.save(<span class="keyword">new</span> <span class="title class_">OutboxEvent</span>(orderId, <span class="string">"ORDER_CREATED"</span>, payload));  <span class="comment">// 同库同事务</span></span><br><span class="line">}</span><br><span class="line"><span class="comment">// 独立任务轮询 outbox -&gt; 发 MQ（幂等消费）-&gt; 标记已发送；失败重试 + 死信告警 + 定时对账</span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】TCC 三大问题：<strong>空回滚</strong>（Try 没到达就收到 Cancel）、<strong>悬挂</strong>（Cancel 先于 Try 到）、<strong>幂等</strong>（Confirm/Cancel 必须可重复执行）。</li>
+<li>【坑】Seata AT 的全局锁在高争用下吞吐急剧下降，且默认读未提交语义（<code>@GlobalLock</code> / <code>SELECT FOR UPDATE</code> 才读到最新）。</li>
+</ul>
+<h3 id="分布式-ID"><a href="#分布式-ID" class="headerlink" title="分布式 ID"></a>分布式 ID</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">UUID：无序 -&gt; 索引页分裂；无业务含义；36 字符太长</span><br><span class="line">雪花算法：41 位毫秒时间戳 + 10 位机器 ID + 12 位序列（4096/ms/机器）</span><br><span class="line">  【坑】时钟回拨 -&gt; 生成重复 ID。处理：等待、抛异常、切备用 workerId、或借用"未来时间"（百度 UidGenerator 用 2020 起始 + 扩展秒）</span><br><span class="line">  【坑】workerId 分配要中心化（ZK/DB），K8s 下 Pod 名重复会撞号</span><br><span class="line">号段模式（美团 Leaf-segment）：DB 批量取号段（双 buffer 预加载）-&gt; 吞吐高、趋势递增、依赖 DB</span><br><span class="line">Redis INCR：简单，但持久化丢失风险 + 需要步长方案</span><br></pre></td></tr></table></figure>
+
+<h2 id="8-限流、熔断、降级"><a href="#8-限流、熔断、降级" class="headerlink" title="8. 限流、熔断、降级"></a>8. 限流、熔断、降级</h2><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 四种限流算法</span></span><br><span class="line"><span class="comment">// 1) 计数器（固定窗口）：窗口边界问题 -&gt; 2 倍突发</span></span><br><span class="line"><span class="comment">// 2) 滑动窗口：把窗口切成小格（Sentinel/网关常用）</span></span><br><span class="line"><span class="comment">// 3) 漏桶：恒定速率流出，能整形但不能容忍突发</span></span><br><span class="line"><span class="comment">// 4) 令牌桶：允许突发（桶里有存量令牌），最常用（Guava RateLimiter 是"预热+平滑"变体）</span></span><br><span class="line"><span class="type">RateLimiter</span> <span class="variable">r</span> <span class="operator">=</span> RateLimiter.create(<span class="number">100</span>);          <span class="comment">// 单机</span></span><br><span class="line">r.tryAcquire(<span class="number">50</span>, TimeUnit.MILLISECONDS);          <span class="comment">// 【坑】acquire() 会阻塞调用线程，Web 线程上慎用</span></span><br><span class="line"><span class="comment">// 分布式限流：Redis + Lua（INCR + EXPIRE 原子）/ 令牌桶存 Redis / Sentinel 集群流模式</span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】Guava <code>RateLimiter</code> 的冷倍率与 <code>acquire(n)</code> 语义（一次拿 n 个令牌、平滑等待），不区分优先级。</li>
+<li>【坑】熔断器状态机（Closed -&gt; Open -&gt; Half-Open）要基于异常比例 + 最小请求数，样本太少就熔断会导致误判（<code>slidingWindow</code> 配置）。</li>
+<li>【坑】降级的关键不是”返回默认值”，而是<strong>保证核心链路 + 幂等 + 可恢复</strong>（缓存兜底、静态页、写请求转异步）。</li>
+</ul>
+<h2 id="9-消息队列（通用问题，面试常和-MQ-一起问）"><a href="#9-消息队列（通用问题，面试常和-MQ-一起问）" class="headerlink" title="9. 消息队列（通用问题，面试常和 MQ 一起问）"></a>9. 消息队列（通用问题，面试常和 MQ 一起问）</h2><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">如何保证不丢消息：生产端确认（confirm/事务/本地消息表）+ Broker 持久化与副本 + 消费端手动 ACK</span><br><span class="line">如何保证不重复：无法保证 exactly-once（除事务性写入单资源）-&gt; 消费端幂等</span><br><span class="line">幂等方案：唯一业务键 + 去重表/Redis SETNX、状态机（只允许特定状态流转）、乐观锁版本号、天然去重（upsert）</span><br><span class="line">如何保证顺序：分区有序（同一 key 落同一队列/同一 partition）+ 单线程消费该队列</span><br><span class="line">           【坑】多线程消费 + 局部重试会破坏顺序 -&gt; 需要按 key 分派到固定线程（Map&lt;key, executor&gt;）</span><br><span class="line">堆积怎么办：扩消费者（受分区数限制）-&gt; 转临时队列二级扩容 -&gt; 跳过非核心消息进死信/离线补处理</span><br><span class="line">延迟消息：RocketMQ 延迟等级 / RabbitMQ TTL+死信 或 插件 / Kafka 无原生（用时间轮自己实现）/ Redis ZSet</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】重试队列没有上限 = 无限重试打爆下游（<strong>必须设最大重试次数 + 死信 + 人工告警</strong>）。</li>
+<li>【坑】消费失败却 ACK 了（catch 吞异常）-&gt; 消息丢失，是最隐蔽的 bug。</li>
+<li>【坑】Kafka <code>acks=all</code> + <code>min.insync.replicas&gt;=2</code> + <code>retries=MAX</code> + <code>enable.idempotence=true</code> 才谈”不丢”；<code>acks=1</code> + 副本异步拉取仍可能丢。</li>
+</ul>
+<h2 id="10-高频追问清单"><a href="#10-高频追问清单" class="headerlink" title="10. 高频追问清单"></a>10. 高频追问清单</h2><ol>
+<li>五种基础类型的底层编码和使用场景，ZSet 为什么用跳表？</li>
+<li>缓存穿透/击穿/雪崩的区别与各自完整方案。</li>
+<li>更新数据库和删缓存的顺序，为什么是”删缓存”而不是”更新缓存”？延迟双删为什么不够严谨？</li>
+<li>Redis 单线程为什么快？6.0 的多线程指什么（IO 多线程，命令执行仍单线程）？</li>
+<li>RDB / AOF / 混合持久化的取舍，fork 的坑。</li>
+<li>分布式锁的实现细节（原子性、续期、误删、可重入、fencing token）。</li>
+<li>Redis 和 ZooKeeper 分布式锁的区别，各自适用？</li>
+<li>主从延迟导致的数据不一致如何解决？</li>
+<li>Cluster 分片原理，hash tag 的作用与风险？</li>
+<li>CAP 与 BASE，Seata/TCC/本地消息表如何选型（结合你的项目说）？</li>
+<li>大 key、热 key 如何发现与治理？</li>
+<li>如何用 Redis 实现：限流器、排行榜、延迟队列、布隆过滤器、最近 N 次访问？（要能白板写命令）</li>
+</ol>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/Java/" rel="tag"># Java</a>
+              <a href="/tags/Redis/" rel="tag"># Redis</a>
+              <a href="/tags/%E9%9D%A2%E8%AF%95/" rel="tag"># 面试</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/java/interview/08-mysql/" rel="prev" title="Java 面试 08：MySQL（InnoDB）索引、事务与锁">
+                  <i class="fa fa-angle-left"></i> Java 面试 08：MySQL（InnoDB）索引、事务与锁
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/java/interview/10-design-patterns-new-features/" rel="next" title="Java 面试 10：设计模式与 Java 新特性">
+                  Java 面试 10：设计模式与 Java 新特性 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">my</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+    <span title="站点总字数">4.5m</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+    <span title="站点阅读时长">67:52</span>
+  </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+</body>
+</html>

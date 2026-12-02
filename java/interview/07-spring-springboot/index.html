@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"my919.github.io","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="07 Spring &#x2F; Spring Boot &#x2F; MyBatis1. IoC 与 Bean 生命周期1.1 Bean 创建流程（能画出流程）12345实例化(Instantiation) -&gt; 属性填充(Populate) -&gt; Aware 回调  -&gt; BeanPostProcessor.postProcessBeforeInitialization  -">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Java 面试 07：Spring &#x2F; Spring Boot &#x2F; MyBatis">
+<meta property="og:url" content="https://my919.github.io/java/interview/07-spring-springboot/index.html">
+<meta property="og:site_name" content="my">
+<meta property="og:description" content="07 Spring &#x2F; Spring Boot &#x2F; MyBatis1. IoC 与 Bean 生命周期1.1 Bean 创建流程（能画出流程）12345实例化(Instantiation) -&gt; 属性填充(Populate) -&gt; Aware 回调  -&gt; BeanPostProcessor.postProcessBeforeInitialization  -">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-02T02:07:00.000Z">
+<meta property="article:modified_time" content="2026-12-02T14:08:52.126Z">
+<meta property="article:author" content="my">
+<meta property="article:tag" content="Java">
+<meta property="article:tag" content="Spring">
+<meta property="article:tag" content="面试">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://my919.github.io/java/interview/07-spring-springboot/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://my919.github.io/java/interview/07-spring-springboot/","path":"java/interview/07-spring-springboot/","title":"Java 面试 07：Spring / Spring Boot / MyBatis"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>Java 面试 07：Spring / Spring Boot / MyBatis | my</title>
+  
+
+
+
+
+
+
+
+
+  
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hexo-generator-searchdb/1.5.0/search.js" integrity="sha256-xFC6PJ82SL9b3WkGjFavNiA9gm5z6UBxWPiu4CYjptg=" crossorigin="anonymous" defer></script>
+<script src="/js/third-party/search/local-search.js" defer></script>
+
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+
+
+
+  
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><script class="next-config" data-name="mathjax" type="application/json">{"enable":true,"tags":"ams","display_overflow":"scroll","js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-mml-chtml.js","integrity":"sha256-ihPtDDm7pTmSF9ViEsItlvsrBTsNkz0MOXMchzOwCQw="}}</script>
+<script src="/js/third-party/math/mathjax.js" defer></script>
+
+
+<style>
+.links-of-author-item a[href*="gitee.com"] i {
+  display: inline-block;
+  width: 1.25em;
+  height: 1.25em;
+  background: #C71D23;
+  border-radius: 3px;
+  position: relative;
+  vertical-align: middle;
+  line-height: 1.25em;
+  text-align: center;
+  font-size: 0.75em;
+  color: #fff;
+  font-weight: bold;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.links-of-author-item a[href*="gitee.com"] i::before {
+  content: "G";
+}
+.links-of-author-item a[href*="gitee.com"] i > * {
+  display: none;
+}
+</style>
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+<style>mjx-container[jax="SVG"] {
+  direction: ltr;
+}
+
+mjx-container[jax="SVG"] > svg {
+  overflow: visible;
+}
+
+mjx-container[jax="SVG"][display="true"] {
+  display: block;
+  text-align: center;
+  margin: 1em 0;
+}
+
+mjx-container[jax="SVG"][justify="left"] {
+  text-align: left;
+}
+
+mjx-container[jax="SVG"][justify="right"] {
+  text-align: right;
+}
+
+g[data-mml-node="merror"] > g {
+  fill: red;
+  stroke: red;
+}
+
+g[data-mml-node="merror"] > rect[data-background] {
+  fill: yellow;
+  stroke: none;
+}
+
+g[data-mml-node="mtable"] > line[data-line] {
+  stroke-width: 70px;
+  fill: none;
+}
+
+g[data-mml-node="mtable"] > rect[data-frame] {
+  stroke-width: 70px;
+  fill: none;
+}
+
+g[data-mml-node="mtable"] > .mjx-dashed {
+  stroke-dasharray: 140;
+}
+
+g[data-mml-node="mtable"] > .mjx-dotted {
+  stroke-linecap: round;
+  stroke-dasharray: 0,140;
+}
+
+g[data-mml-node="mtable"] > svg {
+  overflow: visible;
+}
+
+[jax="SVG"] mjx-tool {
+  display: inline-block;
+  position: relative;
+  width: 0;
+  height: 0;
+}
+
+[jax="SVG"] mjx-tool > mjx-tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+mjx-tool > mjx-tip {
+  display: inline-block;
+  padding: .2em;
+  border: 1px solid #888;
+  font-size: 70%;
+  background-color: #F8F8F8;
+  color: black;
+  box-shadow: 2px 2px 5px #AAAAAA;
+}
+
+g[data-mml-node="maction"][data-toggle] {
+  cursor: pointer;
+}
+
+mjx-status {
+  display: block;
+  position: fixed;
+  left: 1em;
+  bottom: 1em;
+  min-width: 25%;
+  padding: .2em .4em;
+  border: 1px solid #888;
+  font-size: 90%;
+  background-color: #F8F8F8;
+  color: black;
+}
+
+foreignObject[data-mjx-xml] {
+  font-family: initial;
+  line-height: normal;
+  overflow: visible;
+}
+
+.MathJax path {
+  stroke-width: 3;
+}
+
+mjx-container[display="true"] {
+  overflow: auto hidden;
+}
+
+mjx-container[display="true"] + br {
+  display: none;
+}
+</style></head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">my</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索引擎" role="button">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>标签</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>分类</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>归档</a></li><li class="menu-item menu-item-project"><a href="/project/" rel="section"><i class="fa fa-briefcase fa-fw"></i>项目</a></li><li class="menu-item menu-item-service"><a href="/service/" rel="section"><i class="fa fa-server fa-fw"></i>服务</a></li><li class="menu-item menu-item-springboot"><a href="/springboot/" rel="section"><i class="fa fa-leaf fa-fw"></i>SpringBoot</a></li><li class="menu-item menu-item-springcloudalibaba"><a href="/springcloudalibaba/" rel="section"><i class="fa fa-cloud fa-fw"></i>SpringCloudAlibaba</a></li><li class="menu-item menu-item-database"><a href="/database/" rel="section"><i class="fa fa-database fa-fw"></i>数据库</a></li><li class="menu-item menu-item-distributed"><a href="/distributed/" rel="section"><i class="fa fa-project-diagram fa-fw"></i>分布式</a></li><li class="menu-item menu-item-python"><a href="/python/" rel="section"><i class="fab fa-python fa-fw"></i>Python</a></li><li class="menu-item menu-item-java"><a href="/java/" rel="section"><i class="fab fa-java fa-fw"></i>Java</a></li><li class="menu-item menu-item-linux"><a href="/linux/" rel="section"><i class="fab fa-linux fa-fw"></i>Linux</a></li><li class="menu-item menu-item-redis"><a href="/redis/" rel="section"><i class="fa fa-bolt fa-fw"></i>Redis 缓存</a></li><li class="menu-item menu-item-golang"><a href="/golang/" rel="section"><i class="fa fa-code fa-fw"></i>Go 语言</a></li><li class="menu-item menu-item-jvm"><a href="/jvm/" rel="section"><i class="fa fa-coffee fa-fw"></i>JVM</a></li><li class="menu-item menu-item-c"><a href="/c/" rel="section"><i class="fa fa-file-code fa-fw"></i>C 语言</a></li><li class="menu-item menu-item-rust"><a href="/rust/" rel="section"><i class="fa fa-cog fa-fw"></i>Rust 语言</a></li><li class="menu-item menu-item-nodejs"><a href="/nodejs/" rel="section"><i class="fab fa-node-js fa-fw"></i>Node.js 全栈</a></li><li class="menu-item menu-item-algorithm"><a href="/algorithm/" rel="section"><i class="fa fa-code-branch fa-fw"></i>数据结构与算法</a></li><li class="menu-item menu-item-linear-algebra"><a href="/linear-algebra/" rel="section"><i class="fa fa-square-root-alt fa-fw"></i>MIT 线性代数</a></li><li class="menu-item menu-item-advanced-math"><a href="/advanced-math/" rel="section"><i class="fa fa-calculator fa-fw"></i>高等数学</a></li><li class="menu-item menu-item-concurrency"><a href="/concurrency/" rel="section"><i class="fa fa-random fa-fw"></i>并发编程</a></li><li class="menu-item menu-item-network"><a href="/network/" rel="section"><i class="fa fa-network-wired fa-fw"></i>计算机网络</a></li><li class="menu-item menu-item-realtime"><a href="/realtime/" rel="section"><i class="fa fa-broadcast-tower fa-fw"></i>实时通信</a></li><li class="menu-item menu-item-api"><a href="/api/" rel="section"><i class="fa fa-code fa-fw"></i>API 与接口</a></li><li class="menu-item menu-item-netty"><a href="/netty/" rel="section"><i class="fa fa-plug fa-fw"></i>Netty</a></li><li class="menu-item menu-item-mq"><a href="/mq/" rel="section"><i class="fa fa-exchange fa-fw"></i>消息队列</a></li><li class="menu-item menu-item-mysql"><a href="/mysql/" rel="section"><i class="fa fa-database fa-fw"></i>MySQL 深入</a></li><li class="menu-item menu-item-dal"><a href="/dal/" rel="section"><i class="fa fa-layer-group fa-fw"></i>数据访问层</a></li><li class="menu-item menu-item-search"><a href="/search/" rel="section"><i class="fa fa-search fa-fw"></i>搜索引擎</a></li><li class="menu-item menu-item-datascience"><a href="/datascience/" rel="section"><i class="fa fa-chart-bar fa-fw"></i>数据工程</a></li><li class="menu-item menu-item-design"><a href="/design/" rel="section"><i class="fa fa-cubes fa-fw"></i>设计模式</a></li><li class="menu-item menu-item-architecture"><a href="/architecture/" rel="section"><i class="fa fa-drafting-compass fa-fw"></i>系统架构</a></li><li class="menu-item menu-item-blockchain"><a href="/blockchain/" rel="section"><i class="fa fa-link fa-fw"></i>区块链</a></li><li class="menu-item menu-item-codereview"><a href="/codereview/" rel="section"><i class="fa fa-search fa-fw"></i>工程规范与代码质量</a></li><li class="menu-item menu-item-test"><a href="/test/" rel="section"><i class="fa fa-vial fa-fw"></i>自动化测试</a></li><li class="menu-item menu-item-docker"><a href="/docker/" rel="section"><i class="fab fa-docker fa-fw"></i>Docker 容器化</a></li><li class="menu-item menu-item-kubernetes"><a href="/kubernetes/" rel="section"><i class="fa fa-dharmachakra fa-fw"></i>云原生与 Kubernetes</a></li><li class="menu-item menu-item-devops"><a href="/devops/" rel="section"><i class="fa fa-infinity fa-fw"></i>DevOps 与平台工程</a></li><li class="menu-item menu-item-nginx"><a href="/nginx/" rel="section"><i class="fa fa-balance-scale fa-fw"></i>Nginx</a></li><li class="menu-item menu-item-observability"><a href="/observability/" rel="section"><i class="fa fa-chart-line fa-fw"></i>可观测与稳定性</a></li><li class="menu-item menu-item-performance"><a href="/performance/" rel="section"><i class="fa fa-tachometer-alt fa-fw"></i>性能优化</a></li><li class="menu-item menu-item-security"><a href="/security/" rel="section"><i class="fa fa-shield-alt fa-fw"></i>安全</a></li><li class="menu-item menu-item-tool"><a href="/tool/" rel="section"><i class="fa fa-tools fa-fw"></i>工具与效率</a></li><li class="menu-item menu-item-frontend"><a href="/frontend/" rel="section"><i class="fa fa-desktop fa-fw"></i>前端与移动端</a></li><li class="menu-item menu-item-vue"><a href="/vue/" rel="section"><i class="fab fa-vuejs fa-fw"></i>Vue</a></li><li class="menu-item menu-item-ai"><a href="/ai/" rel="section"><i class="fa fa-robot fa-fw"></i>人工智能</a></li><li class="menu-item menu-item-ai-engineering"><a href="/ai-engineering/" rel="section"><i class="fa fa-brain fa-fw"></i>AI 工程化</a></li><li class="menu-item menu-item-embedded"><a href="/embedded/" rel="section"><i class="fa fa-microchip fa-fw"></i>嵌入式与机器人</a></li><li class="menu-item menu-item-opencv"><a href="/opencv/" rel="section"><i class="fa fa-eye fa-fw"></i>OpenCV</a></li><li class="menu-item menu-item-video"><a href="/video/" rel="section"><i class="fa fa-video fa-fw"></i>音视频</a></li><li class="menu-item menu-item-management"><a href="/management/" rel="section"><i class="fa fa-users fa-fw"></i>职业与管理</a></li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>搜索引擎
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+      <div class="search-header">
+        <span class="search-icon">
+          <i class="fa fa-search"></i>
+        </span>
+        <div class="search-input-container">
+          <input autocomplete="off" autocapitalize="off" maxlength="80"
+                placeholder="搜索..." spellcheck="false"
+                type="search" class="search-input">
+        </div>
+        <span class="popup-btn-close" role="button">
+          <i class="fa fa-times-circle"></i>
+        </span>
+      </div>
+      <div class="search-result-container">
+        <div class="search-result-icon">
+          <i class="fa fa-spinner fa-pulse fa-5x"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-1"><a class="nav-link" href="#07-Spring-Spring-Boot-MyBatis"><span class="nav-number">1.</span> <span class="nav-text">07 Spring &#x2F; Spring Boot &#x2F; MyBatis</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-IoC-%E4%B8%8E-Bean-%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F"><span class="nav-number">1.1.</span> <span class="nav-text">1. IoC 与 Bean 生命周期</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#1-1-Bean-%E5%88%9B%E5%BB%BA%E6%B5%81%E7%A8%8B%EF%BC%88%E8%83%BD%E7%94%BB%E5%87%BA%E6%B5%81%E7%A8%8B%EF%BC%89"><span class="nav-number">1.1.1.</span> <span class="nav-text">1.1 Bean 创建流程（能画出流程）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-2-%E5%BE%AA%E7%8E%AF%E4%BE%9D%E8%B5%96%E4%B8%8E%E4%B8%89%E7%BA%A7%E7%BC%93%E5%AD%98%EF%BC%88%E9%AB%98%E9%A2%91%E5%BF%85%E8%80%83%EF%BC%89"><span class="nav-number">1.1.2.</span> <span class="nav-text">1.2 循环依赖与三级缓存（高频必考）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#1-3-%E4%BD%9C%E7%94%A8%E5%9F%9F"><span class="nav-number">1.1.3.</span> <span class="nav-text">1.3 作用域</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-AOP-%E4%B8%8E%E5%8A%A8%E6%80%81%E4%BB%A3%E7%90%86"><span class="nav-number">1.2.</span> <span class="nav-text">2. AOP 与动态代理</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-%E4%BA%8B%E5%8A%A1%EF%BC%88%E9%9D%A2%E8%AF%95%E9%87%8D%E7%81%BE%E5%8C%BA%EF%BC%89"><span class="nav-number">1.3.</span> <span class="nav-text">3. 事务（面试重灾区）</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-%E4%BC%A0%E6%92%AD%E8%A1%8C%E4%B8%BA%EF%BC%887-%E7%A7%8D%EF%BC%8C%E9%87%8D%E7%82%B9-3-%E4%B8%AA%EF%BC%89"><span class="nav-number">1.3.1.</span> <span class="nav-text">3.1 传播行为（7 种，重点 3 个）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-%E4%BA%8B%E5%8A%A1%E5%A4%B1%E6%95%88%E7%9A%84-8-%E4%B8%AA%E5%9C%BA%E6%99%AF%EF%BC%88%E6%AF%8F%E4%B8%AA%E9%83%BD%E8%A6%81%E8%83%BD%E8%A7%A3%E9%87%8A%E5%8E%9F%E5%9B%A0%EF%BC%89"><span class="nav-number">1.3.2.</span> <span class="nav-text">3.2 事务失效的 8 个场景（每个都要能解释原因）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-3-%E9%9A%94%E7%A6%BB%E7%BA%A7%E5%88%AB%E4%B8%8E%E5%B9%B6%E5%8F%91%E9%97%AE%E9%A2%98"><span class="nav-number">1.3.3.</span> <span class="nav-text">3.3 隔离级别与并发问题</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-Spring-Boot-%E6%A0%B8%E5%BF%83%E6%9C%BA%E5%88%B6"><span class="nav-number">1.4.</span> <span class="nav-text">4. Spring Boot 核心机制</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-%E8%87%AA%E5%8A%A8%E9%85%8D%E7%BD%AE"><span class="nav-number">1.4.1.</span> <span class="nav-text">4.1 自动配置</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-2-Bean-%E5%86%B2%E7%AA%81%E4%B8%8E%E6%B3%A8%E5%85%A5%E6%96%B9%E5%BC%8F"><span class="nav-number">1.4.2.</span> <span class="nav-text">4.2 Bean 冲突与注入方式</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-3-%E5%90%AF%E5%8A%A8%E6%B5%81%E7%A8%8B%E8%A6%81%E7%82%B9%EF%BC%88%E8%AE%B2%E6%B8%85%E4%B8%BB%E7%BA%BF%E5%8D%B3%E5%8F%AF%EF%BC%89"><span class="nav-number">1.4.3.</span> <span class="nav-text">4.3 启动流程要点（讲清主线即可）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-4-%E4%BC%98%E9%9B%85%E5%81%9C%E6%9C%BA"><span class="nav-number">1.4.4.</span> <span class="nav-text">4.4 优雅停机</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-Spring-MVC-%E4%B8%8E-Web-%E5%B1%82%E5%9D%91"><span class="nav-number">1.5.</span> <span class="nav-text">5. Spring MVC 与 Web 层坑</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-MyBatis"><span class="nav-number">1.6.</span> <span class="nav-text">6. MyBatis</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%A0%B8%E5%BF%83%E7%9F%A5%E8%AF%86%E7%82%B9"><span class="nav-number">1.6.1.</span> <span class="nav-text">核心知识点</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E9%AB%98%E9%A2%91%E8%BF%BD%E9%97%AE%E6%B8%85%E5%8D%95"><span class="nav-number">1.7.</span> <span class="nav-text">7. 高频追问清单</span></a></li></ol></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">my</p>
+  <div class="site-description" itemprop="description"></div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">485</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">49</span>
+        <span class="site-state-item-name">分类</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">132</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author animated">
+      <span class="links-of-author-item">
+        <a href="https://github.com/my919" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;my919" rel="noopener me" target="_blank"><i class="fab fa-github fa-fw"></i>GitHub</a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="https://gitee.com/my919" title="Gitee → https:&#x2F;&#x2F;gitee.com&#x2F;my919" rel="noopener me" target="_blank"><i class="fab fa-gitee fa-fw"></i>Gitee</a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="mailto:yeal166@163.com" title="E-Mail → mailto:yeal166@163.com" rel="noopener me" target="_blank"><i class="fa fa-envelope fa-fw"></i>E-Mail</a>
+      </span>
+  </div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://my919.github.io/java/interview/07-spring-springboot/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="my">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="my">
+      <meta itemprop="description" content="">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="Java 面试 07：Spring &#x2F; Spring Boot &#x2F; MyBatis | my">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          Java 面试 07：Spring / Spring Boot / MyBatis
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+      
+
+      <time title="创建时间：2026-12-02 10:07:00 / 修改时间：22:08:52" itemprop="dateCreated datePublished" datetime="2026-12-02T10:07:00+08:00">2026-12-02</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">分类于</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/Java/" itemprop="url" rel="index"><span itemprop="name">Java</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>9.1k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>8 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><h1 id="07-Spring-Spring-Boot-MyBatis"><a href="#07-Spring-Spring-Boot-MyBatis" class="headerlink" title="07 Spring &#x2F; Spring Boot &#x2F; MyBatis"></a>07 Spring &#x2F; Spring Boot &#x2F; MyBatis</h1><h2 id="1-IoC-与-Bean-生命周期"><a href="#1-IoC-与-Bean-生命周期" class="headerlink" title="1. IoC 与 Bean 生命周期"></a>1. IoC 与 Bean 生命周期</h2><h3 id="1-1-Bean-创建流程（能画出流程）"><a href="#1-1-Bean-创建流程（能画出流程）" class="headerlink" title="1.1 Bean 创建流程（能画出流程）"></a>1.1 Bean 创建流程（能画出流程）</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">实例化(Instantiation) -&gt; 属性填充(Populate) -&gt; Aware 回调</span><br><span class="line">  -&gt; BeanPostProcessor.postProcessBeforeInitialization</span><br><span class="line">  -&gt; @PostConstruct -&gt; InitializingBean.afterPropertiesSet -&gt; 自定义 init-method</span><br><span class="line">  -&gt; BeanPostProcessor.postProcessAfterInitialization   ← AOP 代理在这里生成</span><br><span class="line">  -&gt; 使用 -&gt; @PreDestroy -&gt; DisposableBean.destroy -&gt; destroy-method</span><br></pre></td></tr></table></figure>
+
+<p>关键点：<strong><code>BeanPostProcessor</code> 是 Spring 一切”增强”的入口</strong>（AOP、<code>@Autowired</code> 注入、<code>@PostConstruct</code>、异步代理都靠它）。</p>
+<ul>
+<li><code>AutowiredAnnotationBeanPostProcessor</code> 处理 <code>@Autowired/@Value</code></li>
+<li><code>CommonAnnotationBeanPostProcessor</code> 处理 <code>@Resource/@PostConstruct/@PreDestroy</code></li>
+<li><code>AnnotationAwareAspectJAutoProxyCreator</code> 生成代理</li>
+</ul>
+<h3 id="1-2-循环依赖与三级缓存（高频必考）"><a href="#1-2-循环依赖与三级缓存（高频必考）" class="headerlink" title="1.2 循环依赖与三级缓存（高频必考）"></a>1.2 循环依赖与三级缓存（高频必考）</h3><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">singletonObjects        (一级) 完整的 <span class="type">bean</span></span><br><span class="line"><span class="title function_">earlySingletonObjects</span>   <span class="params">(二级)</span> 提前暴露的（可能是代理）<span class="type">bean</span></span><br><span class="line"><span class="title function_">singletonFactories</span>      <span class="params">(三级)</span> ObjectFactory，用于按需生成早期引用</span><br></pre></td></tr></table></figure>
+
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// A 依赖 B，B 依赖 A（字段注入）</span></span><br><span class="line">getBean(A) -&gt; 创建 A 实例 -&gt; addSingletonFactory(A) -&gt; 填充属性发现需要 B</span><br><span class="line">  -&gt; getBean(B) -&gt; 创建 B -&gt; 填充属性需要 A -&gt; getSingleton(A)</span><br><span class="line">  -&gt; 一级没有 -&gt; 二级没有 -&gt; 三级拿到 factory -&gt; getEarlyBeanReference(A)</span><br><span class="line">     【这一步判断是否需要 AOP，若需要则提前生成代理放入二级】</span><br><span class="line">  -&gt; A(早期) 注入 B -&gt; B 完成 -&gt; 回到 A 完成</span><br></pre></td></tr></table></figure>
+
+<p><strong>为什么需要第三级（不能直接用二级缓存存早期对象）？</strong><br>答案：为了把”AOP 代理的创建时机”延迟到确实发生循环依赖时才决定，保持 <code>BeanPostProcessor</code> 在初始化之后创建代理这一统一语义（否则代理会在 <code>@PostConstruct</code> 之前生成，导致依赖初始化逻辑的切面失效）。</p>
+<ul>
+<li>【坑】<strong>构造器注入的循环依赖无法解决</strong>（实例都还没创建，没法提前暴露），Spring Boot 2.6+ <strong>默认禁止循环依赖</strong>，报 <code>Application started ... circular dependency</code> 并提示用 <code>@Lazy</code> 或改设计。</li>
+<li>【坑】<strong><code>@Async</code> 方法所在类的循环依赖</strong>会导致”早期引用是未增强的对象”，出现代理不一致：注入到别处的对象没有异步效果（<code>SmartInitializingSingleton</code> &#x2F; <code>allowRawInjectionDespiteWrapping=false</code> 时会抛 <code>BeanCurrentlyInCreationException</code>）。</li>
+<li>【坑】原型（prototype）作用域之间的循环依赖不能解决，Spring 直接抛异常。</li>
+</ul>
+<h3 id="1-3-作用域"><a href="#1-3-作用域" class="headerlink" title="1.3 作用域"></a>1.3 作用域</h3><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">@Scope(&quot;singleton&quot;)</span>           <span class="comment">// 默认，容器里一个实例（注意：不是 JVM 单例）</span></span><br><span class="line"><span class="meta">@Scope(&quot;prototype&quot;)</span>           <span class="comment">// 每次 getBean 新建；容器不管理销毁回调</span></span><br><span class="line"><span class="meta">@Scope(&quot;request&quot;)</span> / <span class="string">&quot;session&quot;</span> <span class="comment">// Web 上下文</span></span><br><span class="line"><span class="meta">@Scope(value=&quot;singleton&quot;, proxyMode=TARGET_CLASS)</span>  <span class="comment">// 【解决&quot;单例注入原型&quot;的手段】注入代理，每次调用解析到新原型</span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】单例 bean 里注入 prototype bean，只注入一次 -&gt; 所有请求共享同一个”原型”。解决：<code>ObjectProvider&lt;T&gt;</code>、<code>@Lookup</code>、或每次 <code>context.getBean()</code>。</li>
+<li>【坑】singleton bean 持有可变状态 &#x3D; 线程不安全，这是 Spring 项目里最常见的并发 bug 来源。</li>
+</ul>
+<h2 id="2-AOP-与动态代理"><a href="#2-AOP-与动态代理" class="headerlink" title="2. AOP 与动态代理"></a>2. AOP 与动态代理</h2><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// AspectJ 注解：@Aspect @Before @After @AfterReturning @AfterThrowing @Around</span></span><br><span class="line"><span class="comment">// 切点：execution(* com.x.service.*.*(..)) &amp;&amp; @annotation(Tx)</span></span><br><span class="line"><span class="comment">// 织入时机：运行期代理（Spring AOP）vs 编译期/加载期织入（AspectJ LTW/CTW）</span></span><br><span class="line"><span class="meta">@Around(&quot;@annotation(com.x.annotation.Cacheable)&quot;)</span></span><br><span class="line"><span class="keyword">public</span> <span class="type">Object</span> <span class="title function_">around</span><span class="params">(ProceedingJoinPoint pjp)</span> <span class="keyword">throws</span> Throwable &#123;</span><br><span class="line">    <span class="type">long</span> <span class="variable">s</span> <span class="operator">=</span> System.nanoTime();</span><br><span class="line">    <span class="keyword">try</span> &#123; <span class="keyword">return</span> pjp.proceed(); &#125;             <span class="comment">// 【坑】不 proceed 就等于把目标方法&quot;吃掉&quot;</span></span><br><span class="line">    <span class="keyword">finally</span> &#123; log.info(<span class="string">&quot;&#123;&#125; cost &#123;&#125;ms&quot;</span>, pjp.getSignature(), (System.nanoTime()-s)/<span class="number">1e6</span>); &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>Spring AOP 只支持<strong>方法级</strong>拦截（字段、构造器、静态方法都不行）；需要这些用 AspectJ。</li>
+<li>【坑】代理粒度：<strong>同一个连接&#x2F;事务里嵌套切面顺序</strong>由 <code>@Order</code> 决定（值越小越外层）。事务切面顺序不对会导致”缓存回源在事务外”之类的意外。</li>
+</ul>
+<h2 id="3-事务（面试重灾区）"><a href="#3-事务（面试重灾区）" class="headerlink" title="3. 事务（面试重灾区）"></a>3. 事务（面试重灾区）</h2><h3 id="3-1-传播行为（7-种，重点-3-个）"><a href="#3-1-传播行为（7-种，重点-3-个）" class="headerlink" title="3.1 传播行为（7 种，重点 3 个）"></a>3.1 传播行为（7 种，重点 3 个）</h3><table>
+<thead>
+<tr>
+<th>传播</th>
+<th>语义</th>
+<th>典型场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>REQUIRED</code>（默认）</td>
+<td>有则加入，无则新建</td>
+<td>常规业务</td>
+</tr>
+<tr>
+<td><code>REQUIRES_NEW</code></td>
+<td>挂起当前，新建独立事务</td>
+<td>日志&#x2F;审计记录（主回滚也要留下）、序列号</td>
+</tr>
+<tr>
+<td><code>NESTED</code></td>
+<td>嵌套（savepoint），子回滚不影响父，父回滚子必回滚</td>
+<td>批量插入中单条失败继续</td>
+</tr>
+<tr>
+<td><code>SUPPORTS</code> &#x2F; <code>NOT_SUPPORTED</code> &#x2F; <code>MANDATORY</code> &#x2F; <code>NEVER</code></td>
+<td>非事务语义</td>
+<td>查询走从库、只读操作</td>
+</tr>
+</tbody></table>
+<h3 id="3-2-事务失效的-8-个场景（每个都要能解释原因）"><a href="#3-2-事务失效的-8-个场景（每个都要能解释原因）" class="headerlink" title="3.2 事务失效的 8 个场景（每个都要能解释原因）"></a>3.2 事务失效的 8 个场景（每个都要能解释原因）</h3><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 1) 方法非 public（Spring 代理只对 public 方法应用事务，非 public 静默失效）</span></span><br><span class="line"><span class="comment">// 2) 自调用：this.methodB() 不走代理  ← 最高频</span></span><br><span class="line"><span class="meta">@Service</span> <span class="keyword">class</span> <span class="title class_">S</span> &#123;</span><br><span class="line">    <span class="keyword">public</span> <span class="type">void</span> <span class="title function_">a</span><span class="params">()</span> &#123; <span class="built_in">this</span>.b(); &#125;        <span class="comment">// 【失效】未经代理</span></span><br><span class="line">    <span class="meta">@Transactional</span> <span class="keyword">public</span> <span class="type">void</span> <span class="title function_">b</span><span class="params">()</span> &#123;&#125;</span><br><span class="line">    <span class="comment">// 解决：注入自身代理 / AopContext.currentProxy() / 拆到另一个 bean / 用 AspectJ 模式</span></span><br><span class="line">&#125;</span><br><span class="line"><span class="comment">// 3) 异常被 catch 吞掉 -&gt; 代理感知不到异常，正常提交</span></span><br><span class="line"><span class="comment">// 4) 抛的是 checked 异常：默认只回滚 RuntimeException / Error</span></span><br><span class="line"><span class="meta">@Transactional(rollbackFor = Exception.class)</span>   <span class="comment">// 【必须显式指定】</span></span><br><span class="line"><span class="comment">// 5) rollbackFor 配错：@Transactional(noRollbackFor = ...) 或 rollbackFor=RuntimeException 但抛了 IOException</span></span><br><span class="line"><span class="comment">// 6) 数据库引擎不支持事务（MyISAM）/ 多数据源没配对应事务管理器</span></span><br><span class="line"><span class="meta">@Transactional(transactionManager = &quot;orderTxManager&quot;)</span></span><br><span class="line"><span class="comment">// 7) bean 未被 Spring 管理（new 出来的对象上 @Transactional 无效）</span></span><br><span class="line"><span class="comment">// 8) 代理模式不匹配：@EnableAsync/@EnableTransactionManagement(proxyTargetClass) 接口 vs CGLIB，</span></span><br><span class="line"><span class="comment">//    或类是 final / 方法 final（CGLIB 无法重写）</span></span><br><span class="line"><span class="comment">// 补充坑：多线程（事务绑定在 ThreadLocal 的 Connection 上，子线程拿不到 -&gt; 子线程操作不在事务里）</span></span><br><span class="line"><span class="comment">// 补充坑：@Transactional 方法里发 MQ/写缓存 -&gt; 事务未提交就被消费，读到旧数据。</span></span><br><span class="line"><span class="comment">//        正确：TransactionSynchronizationManager.registerSynchronization(afterCommit -&gt; 发消息)</span></span><br><span class="line"><span class="comment">//             或 Spring 的 @TransactionalEventListener(phase = AFTER_COMMIT)</span></span><br></pre></td></tr></table></figure>
+
+<h3 id="3-3-隔离级别与并发问题"><a href="#3-3-隔离级别与并发问题" class="headerlink" title="3.3 隔离级别与并发问题"></a>3.3 隔离级别与并发问题</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">READ_UNCOMMITTED  脏读 不可重复读 幻读</span><br><span class="line">READ_COMMITTED    (MySQL 默认 RR；Oracle 默认 RC) 可避免脏读</span><br><span class="line">REPEATABLE_READ   MySQL InnoDB 通过 MVCC + 间隙锁基本解决幻读</span><br><span class="line">SERIALIZABLE      全锁</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<code>@Transactional(isolation=...)</code> 修改隔离级别会影响<strong>整个连接的后续使用</strong>（连接池归还后带脏配置），高并发下容易引发全局行为变化，慎用；跨库&#x2F;跨中间件的隔离级别必须一致。</li>
+<li>【坑】只读事务 <code>@Transactional(readOnly = true)</code> 在 JPA 下可提升性能，但对 MySQL 主从强制路由（写走主、读走从）通常是”读走从库”的实现手段之一，注意主从延迟导致读不到刚写的数据。</li>
+</ul>
+<h2 id="4-Spring-Boot-核心机制"><a href="#4-Spring-Boot-核心机制" class="headerlink" title="4. Spring Boot 核心机制"></a>4. Spring Boot 核心机制</h2><h3 id="4-1-自动配置"><a href="#4-1-自动配置" class="headerlink" title="4.1 自动配置"></a>4.1 自动配置</h3><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// @SpringBootApplication = @SpringBootConfiguration + @EnableAutoConfiguration + @ComponentScan(当前包及子包)</span></span><br><span class="line"><span class="comment">// 自动配置入口：</span></span><br><span class="line"><span class="comment">//   JDK 8 兼容：META-INF/spring.factories -&gt; EnableAutoConfiguration=...</span></span><br><span class="line"><span class="comment">//   Spring Boot 3：META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports</span></span><br><span class="line"><span class="comment">// 条件注解：@ConditionalOnClass / @ConditionalOnMissingBean(用于让用户覆盖) /</span></span><br><span class="line"><span class="comment">//           @ConditionalOnProperty / @ConditionalOnWebApplication</span></span><br></pre></td></tr></table></figure>
+
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 自定义 starter 的正确写法</span></span><br><span class="line"><span class="meta">@AutoConfiguration</span></span><br><span class="line"><span class="meta">@EnableConfigurationProperties(MqttProperties.class)</span></span><br><span class="line"><span class="meta">@ConditionalOnClass(MqttClient.class)</span></span><br><span class="line"><span class="meta">@ConditionalOnProperty(prefix = &quot;mqtt&quot;, name = &quot;enabled&quot;, havingValue = &quot;true&quot;, matchIfMissing = true)</span></span><br><span class="line"><span class="keyword">public</span> <span class="keyword">class</span> <span class="title class_">MqttAutoConfiguration</span> &#123;</span><br><span class="line">    <span class="meta">@Bean</span></span><br><span class="line">    <span class="meta">@ConditionalOnMissingBean</span>            <span class="comment">// 【关键】先允许用户自定义，才提供默认</span></span><br><span class="line">    <span class="keyword">public</span> <span class="type">MqttClient</span> <span class="title function_">mqttClient</span><span class="params">(MqttProperties p)</span> &#123; ... &#125;</span><br><span class="line">&#125;</span><br><span class="line"><span class="comment">// 【坑】@ComponentScan 只扫主类所在包及子包 -&gt; 模块化工程里公共包不被扫描，Bean 注入失败（高频问题）</span></span><br><span class="line"><span class="comment">//      解决：显式 @ComponentScan(basePackages) 或写 @Import / AutoConfiguration.imports</span></span><br><span class="line"><span class="comment">// 【坑】Bean 定义冲突默认禁止覆盖（2.1+），需 allow-bean-definition-overriding=true 才能覆盖（不是好做法）</span></span><br><span class="line"><span class="comment">// 【坑】@ConditionalOnMissingBean 依赖配置类加载顺序，写在用户配置里不可靠，应只在自动配置里用</span></span><br></pre></td></tr></table></figure>
+
+<h3 id="4-2-Bean-冲突与注入方式"><a href="#4-2-Bean-冲突与注入方式" class="headerlink" title="4.2 Bean 冲突与注入方式"></a>4.2 Bean 冲突与注入方式</h3><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 优先构造器注入（final 字段 + 易于单测 + 避免&quot;半初始化&quot;对象）</span></span><br><span class="line"><span class="meta">@Service</span></span><br><span class="line"><span class="keyword">class</span> <span class="title class_">OrderService</span> &#123;</span><br><span class="line">    <span class="keyword">private</span> <span class="keyword">final</span> OrderRepo repo;</span><br><span class="line">    OrderService(OrderRepo repo) &#123; <span class="built_in">this</span>.repo = repo; &#125;   <span class="comment">// 无需 @Autowired（单构造器 Spring 4.3+ 自动）</span></span><br><span class="line">&#125;</span><br><span class="line"><span class="comment">// 【坑】字段注入 + 循环依赖 能被 Spring 掩盖；构造器注入会直接暴露 -&gt; 是好事（该重构）</span></span><br><span class="line"><span class="comment">// 【坑】@Autowired 注入集合：List&lt;Handler&gt; 按 @Order 排序注入所有实现；Map&lt;String,Handler&gt; key 是 bean 名</span></span><br><span class="line"><span class="comment">//      —— 策略模式常用写法，但如果一个都没有会失败，加 required=false 或用 ObjectProvider</span></span><br></pre></td></tr></table></figure>
+
+<h3 id="4-3-启动流程要点（讲清主线即可）"><a href="#4-3-启动流程要点（讲清主线即可）" class="headerlink" title="4.3 启动流程要点（讲清主线即可）"></a>4.3 启动流程要点（讲清主线即可）</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">SpringApplication.run</span><br><span class="line"> -&gt; 加载 ApplicationContextInitializer / ApplicationListener（spring.factories）</span><br><span class="line"> -&gt; 推断应用类型（SERVLET/REACTIVE/NONE），创建对应 Context 工厂</span><br><span class="line"> -&gt; createEnvironment（合并配置文件、命令行、环境变量；配置优先级：命令行 &gt; OS env &gt; profile 文件 &gt; 主文件 &gt; 默认值）</span><br><span class="line"> -&gt; refreshContext（核心：BeanFactoryPostProcessor -&gt; 注册 BeanPostProcessor -&gt; 实例化单例）</span><br><span class="line"> -&gt; runners（ApplicationRunner / CommandLineRunner）</span><br><span class="line"> -&gt; 内嵌 Tomcat 在 onRefresh 阶段启动</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<code>@PostConstruct</code>、<code>InitializingBean</code>、<code>afterPropertiesSet</code>、<code>ApplicationRunner</code>、<code>CommandLineRunner</code>、<code>SmartInitializingSingleton</code>、<code>ApplicationReadyEvent</code> 的执行时机各不相同。<strong>依赖”所有 bean 就绪”的逻辑要放到 <code>ApplicationReadyEvent</code></strong>，否则可能引用到还没初始化的 bean（比如还没注册的定时任务、还没建好的缓存）。</li>
+<li>【坑】配置文件优先级与 profile 加载：<code>application-{profile}.yml</code> 覆盖 <code>application.yml</code>，但<strong>同名 key 的 list 是整体覆盖不是合并</strong>（坑：加了 profile 后原本配的列表少了）。</li>
+<li>【坑】<code>@Value</code> 在构造器里读不到（此时字段还没注入），要用构造器参数注入。</li>
+</ul>
+<h3 id="4-4-优雅停机"><a href="#4-4-优雅停机" class="headerlink" title="4.4 优雅停机"></a>4.4 优雅停机</h3><figure class="highlight yaml"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="attr">server:</span></span><br><span class="line">  <span class="attr">shutdown:</span> <span class="string">graceful</span></span><br><span class="line"><span class="attr">spring:</span></span><br><span class="line">  <span class="attr">lifecycle:</span></span><br><span class="line">    <span class="attr">timeout-per-shutdown-phase:</span> <span class="string">30s</span></span><br></pre></td></tr></table></figure>
+<p>配合：K8s <code>preStop</code> sleep + readiness 摘流量 + MQ 消费者先停止拉取 + 线程池 shutdown 顺序。<strong>面试时强调”停机顺序”比配置更关键</strong>。</p>
+<h2 id="5-Spring-MVC-与-Web-层坑"><a href="#5-Spring-MVC-与-Web-层坑" class="headerlink" title="5. Spring MVC 与 Web 层坑"></a>5. Spring MVC 与 Web 层坑</h2><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 请求流程：DispatcherServlet -&gt; HandlerMapping -&gt; HandlerAdapter -&gt; (参数解析/拦截器 preHandle)</span></span><br><span class="line"><span class="comment">//          -&gt; Controller -&gt; MessageConverter 写响应 -&gt; postHandle -&gt; afterCompletion</span></span><br><span class="line"><span class="comment">// 【坑】拦截器 preHandle 返回 false 时 postHandle 不执行，但 afterCompletion 会执行（用于清理 ThreadLocal！）</span></span><br><span class="line"><span class="comment">// 【坑】@RequestBody 只能读一次（InputStream 被消费）-&gt; 过滤器里用 ContentCachingRequestWrapper</span></span><br><span class="line"><span class="comment">// 【坑】@Transactional 放在 Controller 层能生效但不推荐（事务边界过大，包含序列化耗时）</span></span><br><span class="line"><span class="comment">// 【坑】参数校验：@Valid 只校验方法参数上的注解，嵌套对象需要 @Valid 级联；List&lt;@Valid Dto&gt; 需方法级 @Validated</span></span><br><span class="line"><span class="comment">// 【坑】Long 精度丢失：JS Number 只到 2^53，ID 用 Long 时前端会变 -&gt; Jackson 序列化为 String</span></span><br><span class="line"><span class="comment">//      @JsonSerialize(using = ToStringSerializer.class) 或全局配置</span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<code>@Async</code> 同样受”自调用失效”影响；且默认使用 <code>SimpleAsyncTaskExecutor</code>（Boot 2.1 后是 <code>ThreadPoolTaskExecutor</code>，但<strong>队列无界</strong>），必须自定义线程池并设置拒绝策略。</li>
+<li>【坑】线程池 + <code>RequestContextHolder</code> 在异步线程拿不到 request（绑定 ThreadLocal）；<code>RequestAttributes</code> 需 <code>inheritable=true</code> 或手动传递。</li>
+<li>【坑】Filter 与 Interceptor 的差别：Filter 属 Servlet（拿到原始 request&#x2F;response，无法注入业务 bean 需 <code>DelegatingFilterProxy</code>），Interceptor 属 Spring MVC（能拿到 handler 方法）。</li>
+</ul>
+<h2 id="6-MyBatis"><a href="#6-MyBatis" class="headerlink" title="6. MyBatis"></a>6. MyBatis</h2><h3 id="核心知识点"><a href="#核心知识点" class="headerlink" title="核心知识点"></a>核心知识点</h3><figure class="highlight xml"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">&lt;!-- #&#123;&#125; 预编译占位符，防 SQL 注入；$&#123;&#125; 字符串拼接，仅用于动态表名/排序字段且必须白名单校验 --&gt;</span></span><br><span class="line">ORDER BY $&#123;sort&#125;   <span class="comment">&lt;!-- 前端传 sort=id; DROP TABLE x -&gt; 注入。必须做白名单 --&gt;</span></span><br></pre></td></tr></table></figure>
+
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 【坑】动态 SQL &lt;if test=&quot;name != null and name != &#x27;&#x27;&quot;&gt; 对 Integer 0 的处理：test=&quot;x != null&quot; 才安全</span></span><br><span class="line"><span class="comment">// 【坑】&lt;foreach&gt; 拼超长 IN 列表 -&gt; 数据库 max_allowed_packet 报错 / 索引失效，分批（500~1000）</span></span><br><span class="line"><span class="comment">// 【坑】批量插入用 &lt;foreach&gt; 一条 SQL，性能远好于逐条；但 MyBatis 的 ExecutorType.BATCH 更省内存</span></span><br><span class="line"><span class="comment">// 【坑】resultMap 里嵌套 collection 做 join 查询 -&gt; N+1 与笛卡尔积膨胀；</span></span><br><span class="line"><span class="comment">//       改用 &lt;collection ... select=&quot;...&quot;&gt; 的延迟加载 or 分两次查询在 Java 侧组装</span></span><br><span class="line"><span class="comment">// 【坑】一级缓存（SqlSession 内）在 MyBatis-Spring 中几乎无意义（每次 mapper 调用是新 session，</span></span><br><span class="line"><span class="comment">//       除非同一事务内共享 session）；二级缓存按 namespace 共享，多表关联会读到脏数据 -&gt; 生产建议关闭</span></span><br><span class="line"><span class="comment">// 【坑】update 返回的是影响行数而不是&quot;是否成功&quot;；批量 update 返回 int[]</span></span><br><span class="line"><span class="comment">// 【坑】&lt;selectKey&gt; 与 useGeneratedKeys 二选一拿主键</span></span><br><span class="line"><span class="comment">// 【坑】分页插件（PageHelper）的 count SQL 在复杂子查询下不准/慢，且必须紧跟查询语句</span></span><br><span class="line"><span class="comment">//      （中间插入别的 mapper 调用会导致 ThreadLocal 分页参数丢失 -&gt; 全表查询！）</span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<code>Mapper</code> 接口方法重载在 MyBatis 里<strong>不支持</strong>（按方法名找 statement id），同名不同参会报 <code>Mapped Statements collection does not contain</code>。</li>
+</ul>
+<h2 id="7-高频追问清单"><a href="#7-高频追问清单" class="headerlink" title="7. 高频追问清单"></a>7. 高频追问清单</h2><ol>
+<li>Bean 生命周期完整流程，扩展点有哪些（<code>BeanFactoryPostProcessor</code> vs <code>BeanPostProcessor</code> vs <code>InstantiationAwareBeanPostProcessor</code>）？</li>
+<li>三级缓存分别存什么，为什么不能只有两级？构造器循环依赖为什么解决不了？</li>
+<li>事务失效场景全列一遍，并说明每个的底层原因。</li>
+<li><code>REQUIRES_NEW</code> 与 <code>NESTED</code> 的本质区别（两个连接 vs savepoint）？连接数翻倍的风险？</li>
+<li>事务什么时候提交？代理之外还有谁参与（<code>TransactionSynchronization</code>、连接绑定 ThreadLocal）？</li>
+<li>Spring Boot 自动配置原理，如何写一个 starter，如何做条件装配？</li>
+<li><code>@Autowired</code> 和 <code>@Resource</code> 区别（按类型 vs 按名字，注入时机）？</li>
+<li>循环依赖的三种解法及推荐（重构&#x2F;<code>@Lazy</code>&#x2F;事件）。</li>
+<li>如何统计&#x2F;排查”接口变慢”：拦截器 + Micrometer 直方图 + <code>@Timed</code>。</li>
+<li>MyBatis <code>#{}</code> 与 <code>${}</code>，一级&#x2F;二级缓存的失效条件。</li>
+<li>Spring 事务与数据库事务、连接池的对应关系（一次事务 &#x3D; 一个 Connection + ThreadLocal）。</li>
+<li>如何在 Spring 中做”事务提交后发消息”？失败怎么办（本地消息表&#x2F;事务性发件箱）？</li>
+</ol>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/Java/" rel="tag"># Java</a>
+              <a href="/tags/%E9%9D%A2%E8%AF%95/" rel="tag"># 面试</a>
+              <a href="/tags/Spring/" rel="tag"># Spring</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/java/interview/06-concurrency-threadpool-utils/" rel="prev" title="Java 面试 06：并发（下）线程池与工具类">
+                  <i class="fa fa-angle-left"></i> Java 面试 06：并发（下）线程池与工具类
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/java/interview/08-mysql/" rel="next" title="Java 面试 08：MySQL（InnoDB）索引、事务与锁">
+                  Java 面试 08：MySQL（InnoDB）索引、事务与锁 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">my</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+    <span title="站点总字数">4.5m</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+    <span title="站点阅读时长">67:52</span>
+  </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+</body>
+</html>

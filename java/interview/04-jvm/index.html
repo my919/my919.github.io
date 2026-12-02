@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 8.1.2">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"my919.github.io","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":1,"unescape":false,"preload":false}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="04 JVM：内存结构、类加载、GC 与调优1. 运行时数据区123线程私有：  程序计数器(PC) | 虚拟机栈(Stack) | 本地方法栈(Native)共享：      堆(Heap) | 方法区(Method Area -&gt; JDK8 元空间 Metaspace)额外：      直接内存(Direct Memory &#x2F; NIO DirectByteBuffer)     区域 存">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Java 面试 04：JVM 内存结构、类加载、GC 与调优">
+<meta property="og:url" content="https://my919.github.io/java/interview/04-jvm/index.html">
+<meta property="og:site_name" content="my">
+<meta property="og:description" content="04 JVM：内存结构、类加载、GC 与调优1. 运行时数据区123线程私有：  程序计数器(PC) | 虚拟机栈(Stack) | 本地方法栈(Native)共享：      堆(Heap) | 方法区(Method Area -&gt; JDK8 元空间 Metaspace)额外：      直接内存(Direct Memory &#x2F; NIO DirectByteBuffer)     区域 存">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-02T02:04:00.000Z">
+<meta property="article:modified_time" content="2026-12-02T14:08:52.124Z">
+<meta property="article:author" content="my">
+<meta property="article:tag" content="JVM">
+<meta property="article:tag" content="Java">
+<meta property="article:tag" content="面试">
+<meta name="twitter:card" content="summary">
+
+
+<link rel="canonical" href="https://my919.github.io/java/interview/04-jvm/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://my919.github.io/java/interview/04-jvm/","path":"java/interview/04-jvm/","title":"Java 面试 04：JVM 内存结构、类加载、GC 与调优"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>Java 面试 04：JVM 内存结构、类加载、GC 与调优 | my</title>
+  
+
+
+
+
+
+
+
+
+  
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hexo-generator-searchdb/1.5.0/search.js" integrity="sha256-xFC6PJ82SL9b3WkGjFavNiA9gm5z6UBxWPiu4CYjptg=" crossorigin="anonymous" defer></script>
+<script src="/js/third-party/search/local-search.js" defer></script>
+
+
+  <script class="next-config" data-name="mermaid" type="application/json">{"enable":true,"theme":{"light":"default","dark":"dark"},"js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.10.1/mermaid.min.js","integrity":"sha256-BmQmdWDS8X2OTbrwELWK366LV6escyWhHHe0XCTU/Hk="}}</script>
+  <script src="/js/third-party/tags/mermaid.js" defer></script>
+
+
+
+
+
+  
+
+
+
+
+  
+
+  <script class="next-config" data-name="enableMath" type="application/json">false</script><script class="next-config" data-name="mathjax" type="application/json">{"enable":true,"tags":"ams","display_overflow":"scroll","js":{"url":"https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-mml-chtml.js","integrity":"sha256-ihPtDDm7pTmSF9ViEsItlvsrBTsNkz0MOXMchzOwCQw="}}</script>
+<script src="/js/third-party/math/mathjax.js" defer></script>
+
+
+<style>
+.links-of-author-item a[href*="gitee.com"] i {
+  display: inline-block;
+  width: 1.25em;
+  height: 1.25em;
+  background: #C71D23;
+  border-radius: 3px;
+  position: relative;
+  vertical-align: middle;
+  line-height: 1.25em;
+  text-align: center;
+  font-size: 0.75em;
+  color: #fff;
+  font-weight: bold;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.links-of-author-item a[href*="gitee.com"] i::before {
+  content: "G";
+}
+.links-of-author-item a[href*="gitee.com"] i > * {
+  display: none;
+}
+</style>
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+<style>mjx-container[jax="SVG"] {
+  direction: ltr;
+}
+
+mjx-container[jax="SVG"] > svg {
+  overflow: visible;
+}
+
+mjx-container[jax="SVG"][display="true"] {
+  display: block;
+  text-align: center;
+  margin: 1em 0;
+}
+
+mjx-container[jax="SVG"][justify="left"] {
+  text-align: left;
+}
+
+mjx-container[jax="SVG"][justify="right"] {
+  text-align: right;
+}
+
+g[data-mml-node="merror"] > g {
+  fill: red;
+  stroke: red;
+}
+
+g[data-mml-node="merror"] > rect[data-background] {
+  fill: yellow;
+  stroke: none;
+}
+
+g[data-mml-node="mtable"] > line[data-line] {
+  stroke-width: 70px;
+  fill: none;
+}
+
+g[data-mml-node="mtable"] > rect[data-frame] {
+  stroke-width: 70px;
+  fill: none;
+}
+
+g[data-mml-node="mtable"] > .mjx-dashed {
+  stroke-dasharray: 140;
+}
+
+g[data-mml-node="mtable"] > .mjx-dotted {
+  stroke-linecap: round;
+  stroke-dasharray: 0,140;
+}
+
+g[data-mml-node="mtable"] > svg {
+  overflow: visible;
+}
+
+[jax="SVG"] mjx-tool {
+  display: inline-block;
+  position: relative;
+  width: 0;
+  height: 0;
+}
+
+[jax="SVG"] mjx-tool > mjx-tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+mjx-tool > mjx-tip {
+  display: inline-block;
+  padding: .2em;
+  border: 1px solid #888;
+  font-size: 70%;
+  background-color: #F8F8F8;
+  color: black;
+  box-shadow: 2px 2px 5px #AAAAAA;
+}
+
+g[data-mml-node="maction"][data-toggle] {
+  cursor: pointer;
+}
+
+mjx-status {
+  display: block;
+  position: fixed;
+  left: 1em;
+  bottom: 1em;
+  min-width: 25%;
+  padding: .2em .4em;
+  border: 1px solid #888;
+  font-size: 90%;
+  background-color: #F8F8F8;
+  color: black;
+}
+
+foreignObject[data-mjx-xml] {
+  font-family: initial;
+  line-height: normal;
+  overflow: visible;
+}
+
+.MathJax path {
+  stroke-width: 3;
+}
+
+mjx-container[display="true"] {
+  overflow: auto hidden;
+}
+
+mjx-container[display="true"] + br {
+  display: none;
+}
+</style></head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">my</p>
+      <i class="logo-line"></i>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索引擎" role="button">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首页</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>关于</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>标签</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>分类</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>归档</a></li><li class="menu-item menu-item-project"><a href="/project/" rel="section"><i class="fa fa-briefcase fa-fw"></i>项目</a></li><li class="menu-item menu-item-service"><a href="/service/" rel="section"><i class="fa fa-server fa-fw"></i>服务</a></li><li class="menu-item menu-item-springboot"><a href="/springboot/" rel="section"><i class="fa fa-leaf fa-fw"></i>SpringBoot</a></li><li class="menu-item menu-item-springcloudalibaba"><a href="/springcloudalibaba/" rel="section"><i class="fa fa-cloud fa-fw"></i>SpringCloudAlibaba</a></li><li class="menu-item menu-item-database"><a href="/database/" rel="section"><i class="fa fa-database fa-fw"></i>数据库</a></li><li class="menu-item menu-item-distributed"><a href="/distributed/" rel="section"><i class="fa fa-project-diagram fa-fw"></i>分布式</a></li><li class="menu-item menu-item-python"><a href="/python/" rel="section"><i class="fab fa-python fa-fw"></i>Python</a></li><li class="menu-item menu-item-java"><a href="/java/" rel="section"><i class="fab fa-java fa-fw"></i>Java</a></li><li class="menu-item menu-item-linux"><a href="/linux/" rel="section"><i class="fab fa-linux fa-fw"></i>Linux</a></li><li class="menu-item menu-item-redis"><a href="/redis/" rel="section"><i class="fa fa-bolt fa-fw"></i>Redis 缓存</a></li><li class="menu-item menu-item-golang"><a href="/golang/" rel="section"><i class="fa fa-code fa-fw"></i>Go 语言</a></li><li class="menu-item menu-item-jvm"><a href="/jvm/" rel="section"><i class="fa fa-coffee fa-fw"></i>JVM</a></li><li class="menu-item menu-item-c"><a href="/c/" rel="section"><i class="fa fa-file-code fa-fw"></i>C 语言</a></li><li class="menu-item menu-item-rust"><a href="/rust/" rel="section"><i class="fa fa-cog fa-fw"></i>Rust 语言</a></li><li class="menu-item menu-item-nodejs"><a href="/nodejs/" rel="section"><i class="fab fa-node-js fa-fw"></i>Node.js 全栈</a></li><li class="menu-item menu-item-algorithm"><a href="/algorithm/" rel="section"><i class="fa fa-code-branch fa-fw"></i>数据结构与算法</a></li><li class="menu-item menu-item-linear-algebra"><a href="/linear-algebra/" rel="section"><i class="fa fa-square-root-alt fa-fw"></i>MIT 线性代数</a></li><li class="menu-item menu-item-advanced-math"><a href="/advanced-math/" rel="section"><i class="fa fa-calculator fa-fw"></i>高等数学</a></li><li class="menu-item menu-item-concurrency"><a href="/concurrency/" rel="section"><i class="fa fa-random fa-fw"></i>并发编程</a></li><li class="menu-item menu-item-network"><a href="/network/" rel="section"><i class="fa fa-network-wired fa-fw"></i>计算机网络</a></li><li class="menu-item menu-item-realtime"><a href="/realtime/" rel="section"><i class="fa fa-broadcast-tower fa-fw"></i>实时通信</a></li><li class="menu-item menu-item-api"><a href="/api/" rel="section"><i class="fa fa-code fa-fw"></i>API 与接口</a></li><li class="menu-item menu-item-netty"><a href="/netty/" rel="section"><i class="fa fa-plug fa-fw"></i>Netty</a></li><li class="menu-item menu-item-mq"><a href="/mq/" rel="section"><i class="fa fa-exchange fa-fw"></i>消息队列</a></li><li class="menu-item menu-item-mysql"><a href="/mysql/" rel="section"><i class="fa fa-database fa-fw"></i>MySQL 深入</a></li><li class="menu-item menu-item-dal"><a href="/dal/" rel="section"><i class="fa fa-layer-group fa-fw"></i>数据访问层</a></li><li class="menu-item menu-item-search"><a href="/search/" rel="section"><i class="fa fa-search fa-fw"></i>搜索引擎</a></li><li class="menu-item menu-item-datascience"><a href="/datascience/" rel="section"><i class="fa fa-chart-bar fa-fw"></i>数据工程</a></li><li class="menu-item menu-item-design"><a href="/design/" rel="section"><i class="fa fa-cubes fa-fw"></i>设计模式</a></li><li class="menu-item menu-item-architecture"><a href="/architecture/" rel="section"><i class="fa fa-drafting-compass fa-fw"></i>系统架构</a></li><li class="menu-item menu-item-blockchain"><a href="/blockchain/" rel="section"><i class="fa fa-link fa-fw"></i>区块链</a></li><li class="menu-item menu-item-codereview"><a href="/codereview/" rel="section"><i class="fa fa-search fa-fw"></i>工程规范与代码质量</a></li><li class="menu-item menu-item-test"><a href="/test/" rel="section"><i class="fa fa-vial fa-fw"></i>自动化测试</a></li><li class="menu-item menu-item-docker"><a href="/docker/" rel="section"><i class="fab fa-docker fa-fw"></i>Docker 容器化</a></li><li class="menu-item menu-item-kubernetes"><a href="/kubernetes/" rel="section"><i class="fa fa-dharmachakra fa-fw"></i>云原生与 Kubernetes</a></li><li class="menu-item menu-item-devops"><a href="/devops/" rel="section"><i class="fa fa-infinity fa-fw"></i>DevOps 与平台工程</a></li><li class="menu-item menu-item-nginx"><a href="/nginx/" rel="section"><i class="fa fa-balance-scale fa-fw"></i>Nginx</a></li><li class="menu-item menu-item-observability"><a href="/observability/" rel="section"><i class="fa fa-chart-line fa-fw"></i>可观测与稳定性</a></li><li class="menu-item menu-item-performance"><a href="/performance/" rel="section"><i class="fa fa-tachometer-alt fa-fw"></i>性能优化</a></li><li class="menu-item menu-item-security"><a href="/security/" rel="section"><i class="fa fa-shield-alt fa-fw"></i>安全</a></li><li class="menu-item menu-item-tool"><a href="/tool/" rel="section"><i class="fa fa-tools fa-fw"></i>工具与效率</a></li><li class="menu-item menu-item-frontend"><a href="/frontend/" rel="section"><i class="fa fa-desktop fa-fw"></i>前端与移动端</a></li><li class="menu-item menu-item-vue"><a href="/vue/" rel="section"><i class="fab fa-vuejs fa-fw"></i>Vue</a></li><li class="menu-item menu-item-ai"><a href="/ai/" rel="section"><i class="fa fa-robot fa-fw"></i>人工智能</a></li><li class="menu-item menu-item-ai-engineering"><a href="/ai-engineering/" rel="section"><i class="fa fa-brain fa-fw"></i>AI 工程化</a></li><li class="menu-item menu-item-embedded"><a href="/embedded/" rel="section"><i class="fa fa-microchip fa-fw"></i>嵌入式与机器人</a></li><li class="menu-item menu-item-opencv"><a href="/opencv/" rel="section"><i class="fa fa-eye fa-fw"></i>OpenCV</a></li><li class="menu-item menu-item-video"><a href="/video/" rel="section"><i class="fa fa-video fa-fw"></i>音视频</a></li><li class="menu-item menu-item-management"><a href="/management/" rel="section"><i class="fa fa-users fa-fw"></i>职业与管理</a></li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>搜索引擎
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+      <div class="search-header">
+        <span class="search-icon">
+          <i class="fa fa-search"></i>
+        </span>
+        <div class="search-input-container">
+          <input autocomplete="off" autocapitalize="off" maxlength="80"
+                placeholder="搜索..." spellcheck="false"
+                type="search" class="search-input">
+        </div>
+        <span class="popup-btn-close" role="button">
+          <i class="fa fa-times-circle"></i>
+        </span>
+      </div>
+      <div class="search-result-container">
+        <div class="search-result-icon">
+          <i class="fa fa-spinner fa-pulse fa-5x"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-1"><a class="nav-link" href="#04-JVM%EF%BC%9A%E5%86%85%E5%AD%98%E7%BB%93%E6%9E%84%E3%80%81%E7%B1%BB%E5%8A%A0%E8%BD%BD%E3%80%81GC-%E4%B8%8E%E8%B0%83%E4%BC%98"><span class="nav-number">1.</span> <span class="nav-text">04 JVM：内存结构、类加载、GC 与调优</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E8%BF%90%E8%A1%8C%E6%97%B6%E6%95%B0%E6%8D%AE%E5%8C%BA"><span class="nav-number">1.1.</span> <span class="nav-text">1. 运行时数据区</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%87%A0%E4%B8%AA%E7%B2%BE%E7%A1%AE%E7%BB%93%E8%AE%BA%EF%BC%88%E9%81%BF%E5%85%8D%E8%83%8C%E9%94%99%EF%BC%89"><span class="nav-number">1.1.1.</span> <span class="nav-text">几个精确结论（避免背错）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-%E5%AF%B9%E8%B1%A1%E5%86%85%E5%AD%98%E5%B8%83%E5%B1%80"><span class="nav-number">1.2.</span> <span class="nav-text">2. 对象内存布局</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-%E5%AF%B9%E8%B1%A1%E5%88%9B%E5%BB%BA%E4%B8%8E%E5%86%85%E5%AD%98%E5%88%86%E9%85%8D"><span class="nav-number">1.3.</span> <span class="nav-text">3. 对象创建与内存分配</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E7%B1%BB%E5%8A%A0%E8%BD%BD%E6%9C%BA%E5%88%B6"><span class="nav-number">1.4.</span> <span class="nav-text">4. 类加载机制</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%B5%81%E7%A8%8B"><span class="nav-number">1.4.1.</span> <span class="nav-text">流程</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%8F%8C%E4%BA%B2%E5%A7%94%E6%B4%BE"><span class="nav-number">1.4.2.</span> <span class="nav-text">双亲委派</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E6%89%93%E7%A0%B4%E5%8F%8C%E4%BA%B2%E5%A7%94%E6%B4%BE%E7%9A%84%E5%9C%BA%E6%99%AF%EF%BC%88%E9%AB%98%E9%A2%91%E8%BF%BD%E9%97%AE%EF%BC%89"><span class="nav-number">1.4.3.</span> <span class="nav-text">打破双亲委派的场景（高频追问）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-GC-%E5%9F%BA%E7%A1%80"><span class="nav-number">1.5.</span> <span class="nav-text">5. GC 基础</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%88%A4%E5%AE%9A%E5%AD%98%E6%B4%BB"><span class="nav-number">1.5.1.</span> <span class="nav-text">判定存活</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%9B%9B%E7%A7%8D%E5%BC%95%E7%94%A8%EF%BC%88%E9%9D%A2%E8%AF%95%E5%BF%85%E8%80%83%EF%BC%89"><span class="nav-number">1.5.2.</span> <span class="nav-text">四种引用（面试必考）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%AE%97%E6%B3%95%E4%B8%8E%E5%88%86%E4%BB%A3"><span class="nav-number">1.5.3.</span> <span class="nav-text">算法与分代</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E5%9E%83%E5%9C%BE%E6%94%B6%E9%9B%86%E5%99%A8%E6%BC%94%E8%BF%9B%EF%BC%88%E8%83%8C%E8%BF%99%E6%9D%A1%E6%97%B6%E9%97%B4%E7%BA%BF%EF%BC%89"><span class="nav-number">1.6.</span> <span class="nav-text">6. 垃圾收集器演进（背这条时间线）</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#CMS-%E5%9B%9B%E9%98%B6%E6%AE%B5%EF%BC%88%E7%BB%8F%E5%85%B8%E9%97%AE%E7%AD%94%EF%BC%89"><span class="nav-number">1.6.1.</span> <span class="nav-text">CMS 四阶段（经典问答）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#G1-%E8%A6%81%E7%82%B9"><span class="nav-number">1.6.2.</span> <span class="nav-text">G1 要点</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#ZGC-%E5%88%86%E4%BB%A3-ZGC%EF%BC%88Java-21-%E5%8A%A0%E5%88%86%E9%A1%B9%EF%BC%89"><span class="nav-number">1.6.3.</span> <span class="nav-text">ZGC &#x2F; 分代 ZGC（Java 21 加分项）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E8%B0%83%E4%BC%98%E5%8F%82%E6%95%B0%E4%B8%8E%E5%AE%B9%E5%99%A8"><span class="nav-number">1.7.</span> <span class="nav-text">7. 调优参数与容器</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-%E6%8E%92%E6%9F%A5%E5%B7%A5%E5%85%B7%E4%B8%8E%E5%AE%9E%E6%88%98"><span class="nav-number">1.8.</span> <span class="nav-text">8. 排查工具与实战</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E5%AE%9E%E6%88%98%E5%A5%97%E8%B7%AF%EF%BC%88%E9%9D%A2%E8%AF%95%E8%A6%81%E8%83%BD%E8%AE%B2%E6%B5%81%E7%A8%8B%EF%BC%89"><span class="nav-number">1.8.1.</span> <span class="nav-text">实战套路（面试要能讲流程）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#9-%E5%AD%97%E8%8A%82%E7%A0%81%E4%B8%8E%E6%89%A7%E8%A1%8C%E5%BC%95%E6%93%8E%EF%BC%88%E8%BF%9B%E9%98%B6%E5%8A%A0%E5%88%86%EF%BC%89"><span class="nav-number">1.9.</span> <span class="nav-text">9. 字节码与执行引擎（进阶加分）</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#10-%E9%AB%98%E9%A2%91%E8%BF%BD%E9%97%AE%E6%B8%85%E5%8D%95"><span class="nav-number">1.10.</span> <span class="nav-text">10. 高频追问清单</span></a></li></ol></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">my</p>
+  <div class="site-description" itemprop="description"></div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">485</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">49</span>
+        <span class="site-state-item-name">分类</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">132</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author animated">
+      <span class="links-of-author-item">
+        <a href="https://github.com/my919" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;my919" rel="noopener me" target="_blank"><i class="fab fa-github fa-fw"></i>GitHub</a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="https://gitee.com/my919" title="Gitee → https:&#x2F;&#x2F;gitee.com&#x2F;my919" rel="noopener me" target="_blank"><i class="fab fa-gitee fa-fw"></i>Gitee</a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="mailto:yeal166@163.com" title="E-Mail → mailto:yeal166@163.com" rel="noopener me" target="_blank"><i class="fa fa-envelope fa-fw"></i>E-Mail</a>
+      </span>
+  </div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://my919.github.io/java/interview/04-jvm/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="my">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="my">
+      <meta itemprop="description" content="">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="Java 面试 04：JVM 内存结构、类加载、GC 与调优 | my">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          Java 面试 04：JVM 内存结构、类加载、GC 与调优
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+      
+
+      <time title="创建时间：2026-12-02 10:04:00 / 修改时间：22:08:52" itemprop="dateCreated datePublished" datetime="2026-12-02T10:04:00+08:00">2026-12-02</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">分类于</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/Java/" itemprop="url" rel="index"><span itemprop="name">Java</span></a>
+        </span>
+    </span>
+
+  
+    <span class="post-meta-break"></span>
+    <span class="post-meta-item" title="本文字数">
+      <span class="post-meta-item-icon">
+        <i class="far fa-file-word"></i>
+      </span>
+      <span class="post-meta-item-text">本文字数：</span>
+      <span>9.2k</span>
+    </span>
+    <span class="post-meta-item" title="阅读时长">
+      <span class="post-meta-item-icon">
+        <i class="far fa-clock"></i>
+      </span>
+      <span class="post-meta-item-text">阅读时长 &asymp;</span>
+      <span>8 分钟</span>
+    </span>
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><h1 id="04-JVM：内存结构、类加载、GC-与调优"><a href="#04-JVM：内存结构、类加载、GC-与调优" class="headerlink" title="04 JVM：内存结构、类加载、GC 与调优"></a>04 JVM：内存结构、类加载、GC 与调优</h1><h2 id="1-运行时数据区"><a href="#1-运行时数据区" class="headerlink" title="1. 运行时数据区"></a>1. 运行时数据区</h2><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">线程私有：  程序计数器(PC) | 虚拟机栈(Stack) | 本地方法栈(Native)</span><br><span class="line">共享：      堆(Heap) | 方法区(Method Area -&gt; JDK8 元空间 Metaspace)</span><br><span class="line">额外：      直接内存(Direct Memory / NIO DirectByteBuffer)</span><br></pre></td></tr></table></figure>
+
+<table>
+<thead>
+<tr>
+<th>区域</th>
+<th>存什么</th>
+<th>溢出异常</th>
+<th>关键坑</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>程序计数器</td>
+<td>当前字节码行号</td>
+<td>唯一不 OOM 的区域</td>
+<td>线程切换后恢复位置的依据</td>
+</tr>
+<tr>
+<td>虚拟机栈</td>
+<td>栈帧（局部变量表、操作数栈、动态链接、返回地址）</td>
+<td><code>StackOverflowError</code> &#x2F; <code>OOM: unable to create new native thread</code></td>
+<td>递归过深 SOE；栈深度受 <code>-Xss</code> 控制</td>
+</tr>
+<tr>
+<td>本地方法栈</td>
+<td>Native 调用</td>
+<td>同上</td>
+<td></td>
+</tr>
+<tr>
+<td>堆</td>
+<td>对象实例、数组</td>
+<td><code>Java heap space</code> &#x2F; <code>GC overhead limit exceeded</code></td>
+<td>分代只是 HotSpot 的实现细节，规范不要求</td>
+</tr>
+<tr>
+<td>方法区（元空间）</td>
+<td>类元信息、运行时常量池、静态字段？</td>
+<td><code>Metaspace</code> OOM</td>
+<td><strong>静态变量在 JDK 8 后随 Class 对象放在堆里</strong>（Class 对象在堆），常量池在元空间</td>
+</tr>
+<tr>
+<td>直接内存</td>
+<td>堆外 buffer</td>
+<td>OOM（Native）</td>
+<td><code>-XX:MaxDirectMemorySize</code>；不受堆大小限制，Netty&#x2F;Netty 泄漏常见</td>
+</tr>
+</tbody></table>
+<h3 id="几个精确结论（避免背错）"><a href="#几个精确结论（避免背错）" class="headerlink" title="几个精确结论（避免背错）"></a>几个精确结论（避免背错）</h3><ul>
+<li><strong>JDK 8 永久代（PermGen）被元空间（Metaspace）取代</strong>，元空间使用本地内存，默认无上限（受 <code>-XX:MaxMetaspaceSize</code> 限制，未设则增长到耗尽）。动机：类加载数量难预测 + 与 JRockit 合并 + 避免永久代调参事故。</li>
+<li>字符串常量池（String Table）在 <strong>JDK 7 移到堆</strong>；静态变量随 Class 对象在堆；JIT 编译的代码缓存（Code Cache）是独立区域（<code>-XX:ReservedCodeCacheSize</code>，默认 240M 分层编译）。</li>
+<li>逃逸分析、TLAB、栈上分配属于 HotSpot 优化，不属于内存”区域”，但常一起问。</li>
+</ul>
+<h2 id="2-对象内存布局"><a href="#2-对象内存布局" class="headerlink" title="2. 对象内存布局"></a>2. 对象内存布局</h2><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">对象头 MarkWord (8B) | 类型指针 Klass Pointer (4B/8B) | 实例数据 | 对齐填充(8 字节倍数)</span><br><span class="line">MarkWord 在不同状态复用：无锁(hash+age+01) | 偏向(线程+epoch+1) | 轻量(栈指针+00) | 重量(指针+10) | GC(11)</span><br><span class="line">压缩指针：-XX:+UseCompressedOops（堆 &lt; 32G 时启用，8B 指针压成 4B）</span><br></pre></td></tr></table></figure>
+
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 空对象 new Object() = 16 字节（12 头 + 4 填充）</span></span><br><span class="line"><span class="comment">// Integer = 16 字节；int[] 长度 10 = 16(header) + 40 = 56 字节</span></span><br><span class="line"><span class="comment">// 【坑】集合里存包装类 + 大量小对象，实际内存是&quot;数据大小的数倍&quot;，</span></span><br><span class="line"><span class="comment">//      HashMap 一个 entry 约 48B(节点) + key/value + 数组槽 -&gt; 100 万条数据轻松上 100MB</span></span><br><span class="line"><span class="comment">// 优化：用 int[]/long[] 原始类型数组、原始类型集合（fastutil/Koloboke/Eclipse Collections）、record 减少引用</span></span><br></pre></td></tr></table></figure>
+
+<p>对象定位方式：<strong>句柄</strong>（稳定但多一次间接）vs <strong>直接指针</strong>（HotSpot 采用，快）。</p>
+<h2 id="3-对象创建与内存分配"><a href="#3-对象创建与内存分配" class="headerlink" title="3. 对象创建与内存分配"></a>3. 对象创建与内存分配</h2><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">new 指令 -&gt; 类加载检查 -&gt; 分配内存(指针碰撞/空闲列表) -&gt; 并发安全( CAS+失败重试 或 TLAB )</span><br><span class="line">        -&gt; 初始化为零值 -&gt; 设置对象头 -&gt; 执行 &lt;init&gt;</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li><strong>TLAB</strong>（Thread Local Allocation Buffer）：每线程在 Eden 里独享一小块，分配无需加锁；TLAB 用尽才共享分配（可能触发 refill 或退化到 Eden 共享区）。<code>-XX:+UseTLAB</code>（默认开），<code>-XX:TLABSize</code>。</li>
+<li>【坑】<code>new</code> 的顺序意味着：<strong>构造器执行前字段已全部是零值</strong>，这与”构造器里调用可重写方法看到 0”是同一件事的两个角度。</li>
+<li><strong>逃逸分析</strong>：对象未逃出方法&#x2F;线程时，可标量替换（不分配内存，字段直接进寄存器）、栈上分配（HotSpot 实际通过标量替换实现，不是真栈上分配）、锁消除（<code>synchronized</code> 被去掉）。</li>
+</ul>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 逃逸导致无法优化：把对象存到字段 / 作为返回值 / 传给外部方法</span></span><br><span class="line"><span class="type">Point</span> <span class="variable">p</span> <span class="operator">=</span> <span class="keyword">new</span> <span class="title class_">Point</span>(<span class="number">1</span>, <span class="number">2</span>);      <span class="comment">// 未逃逸 -&gt; 标量替换，可能根本不分配</span></span><br><span class="line"><span class="type">int</span> <span class="variable">sum</span> <span class="operator">=</span> p.x + p.y;</span><br><span class="line"><span class="comment">// 【坑】不要为了&quot;让逃逸分析生效&quot;写出难懂的代码；JIT 阈值/C2 未预热时（前几万次调用）优化不生效，</span></span><br><span class="line"><span class="comment">//      短生命周期进程（CLI、lambda 函数）几乎吃不到 JIT 红利 -&gt; 这也是 GraalVM Native Image 的卖点</span></span><br></pre></td></tr></table></figure>
+
+<h2 id="4-类加载机制"><a href="#4-类加载机制" class="headerlink" title="4. 类加载机制"></a>4. 类加载机制</h2><h3 id="流程"><a href="#流程" class="headerlink" title="流程"></a>流程</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">加载(Loading) -&gt; 验证(Verification) -&gt; 准备(Preparation) -&gt; 解析(Resolution) -&gt; 初始化(Initialization)</span><br><span class="line">   类对象/字节码      格式/语义/字节码     static 赋零值      符号引用-&gt;直接引用    执行 &lt;clinit&gt;</span><br><span class="line">   关联                                               (解析可在初始化之后，支持动态绑定)</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<strong>准备阶段</strong>：<code>static int a = 10;</code> 此时 a&#x3D;0；若是 <code>static final int a = 10;</code>（编译期常量）准备阶段直接是 10。</li>
+<li>【坑】初始化触发条件（主动引用）：<code>new</code>、读写静态字段、调用静态方法、反射、子类初始化（<strong>父类先初始化</strong>）、虚拟机启动的主类。</li>
+<li>【坑】<strong>不触发初始化</strong>：通过子类引用父类静态字段（<code>Son.parentStatic</code> 只初始化 Parent）、<code>MyClass[] arr = new MyClass[10]</code>（数组类初始化不涉及元素类）、访问编译期常量（进常量池）。</li>
+</ul>
+<h3 id="双亲委派"><a href="#双亲委派" class="headerlink" title="双亲委派"></a>双亲委派</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">BootstrapClassLoader (java.base, rt.jar)</span><br><span class="line">   ^</span><br><span class="line">Extension / PlatformClassLoader (JDK 9+ 叫 Platform)</span><br><span class="line">   ^</span><br><span class="line">ApplicationClassLoader (classpath)</span><br><span class="line">   ^</span><br><span class="line">自定义 ClassLoader</span><br></pre></td></tr></table></figure>
+
+<p>加载时先委派父加载器，父加载器无法完成才自己加载。意义：<strong>核心类不被篡改</strong>（自己写 <code>java.lang.String</code> 永远加载不到）、<strong>类只加载一次</strong>（唯一性由 loader + 类名共同决定）。</p>
+<h3 id="打破双亲委派的场景（高频追问）"><a href="#打破双亲委派的场景（高频追问）" class="headerlink" title="打破双亲委派的场景（高频追问）"></a>打破双亲委派的场景（高频追问）</h3><ol>
+<li><strong>SPI &#x2F; JNDI</strong>：<code>Thread.currentThread().getContextClassLoader()</code> 线程上下文类加载器，让 Bootstrap 加载的 <code>ServiceLoader</code> 能加载 classpath 上的实现（JDBC Driver）。</li>
+<li><strong>Tomcat</strong>：每个 WebApp 一个 <code>WebappClassLoader</code>，优先自己加载（<strong>先加载 Web 应用，找不到再委派</strong>，除 JDK 核心类），实现应用间隔离 + 同一份类可多版本共存。</li>
+<li><strong>OSGi &#x2F; 热部署</strong>：网状委派。</li>
+<li><strong>JDK 9 模块系统</strong>：类加载器层次重构（<code>PlatformClassLoader</code>），但双亲委派语义保留。</li>
+</ol>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 判断两个类是否&quot;相同&quot;：必须是同一个 ClassLoader 加载的同一个类</span></span><br><span class="line"><span class="comment">// 【坑】ClassCastException: A cannot be cast to A —— 两个不同 loader 加载的同名类，最常见于 Tomcat 重复 jar / Spring Boot 热重载</span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<code>Class.forName(&quot;X&quot;)</code> 触发初始化，<code>ClassLoader.loadClass(&quot;X&quot;)</code> 不触发。很多”类加载了但 static 块没执行”的问题源于此。</li>
+<li>【坑】自定义 ClassLoader 记得重写 <code>findClass</code> 而不是 <code>loadClass</code>（重写 loadClass 会破坏双亲委派，导致核心类加载异常）。</li>
+</ul>
+<h2 id="5-GC-基础"><a href="#5-GC-基础" class="headerlink" title="5. GC 基础"></a>5. GC 基础</h2><h3 id="判定存活"><a href="#判定存活" class="headerlink" title="判定存活"></a>判定存活</h3><ul>
+<li><strong>可达性分析</strong>（Java 采用）：从 <strong>GC Roots</strong> 出发不可达即可回收。引用计数无法处理循环引用，因此不用。</li>
+<li>GC Roots：虚拟机栈中的引用、static 字段、常量引用、JNI 引用、<strong>活着的线程对象</strong>、持有 monitor（被 <code>synchronized</code> 锁定）的对象、分代收集时卡表记录的跨代引用。</li>
+<li>可回收性由对象自己的 finalize 决定过一次；<strong>finalize 最多执行一次</strong>，第二次不再执行。</li>
+</ul>
+<h3 id="四种引用（面试必考）"><a href="#四种引用（面试必考）" class="headerlink" title="四种引用（面试必考）"></a>四种引用（面试必考）</h3><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>回收时机</th>
+<th>典型用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>强 Strong</td>
+<td>不回收</td>
+<td>普通赋值</td>
+</tr>
+<tr>
+<td>软 Soft</td>
+<td>内存不足时回收</td>
+<td>缓存（<code>SoftReference</code>，现代做法换 Caffeine）</td>
+</tr>
+<tr>
+<td>弱 Weak</td>
+<td>下次 GC 一定回收</td>
+<td><code>WeakHashMap</code>、ThreadLocal 的 key</td>
+</tr>
+<tr>
+<td>虚 Phantom</td>
+<td>随时，<code>get()</code> 恒 null</td>
+<td>替代 finalize，跟踪回收（Cleaner、Netty 的 <code>cleaner</code>）</td>
+</tr>
+</tbody></table>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 【坑】ThreadLocal 内存泄漏的本质就是 WeakReference key + 强引用 value：</span></span><br><span class="line"><span class="comment">// 线程不死，Entry 的 key 被回收变 null，但 value 仍被 Entry -&gt; 强引用链持有，必须手动 remove()</span></span><br><span class="line"></span><br><span class="line"><span class="comment">// 【坑】WeakHashMap 的 value 若间接强引用了 key，会导致 key 永不回收（经典陷阱）</span></span><br></pre></td></tr></table></figure>
+
+<h3 id="算法与分代"><a href="#算法与分代" class="headerlink" title="算法与分代"></a>算法与分代</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">标记-清除   -&gt; 碎片，效率一般          （CMS 的 remark 后阶段）</span><br><span class="line">标记-复制   -&gt; 无碎片，空间换时间       （新生代：Eden + 2 Survivor，默认 8:1:1）</span><br><span class="line">标记-整理   -&gt; 无碎片，移动开销大        （老年代：Serial Old / Parallel Old）</span><br><span class="line">分代假设    -&gt; 绝大多数对象朝生夕死；跨代引用少（卡表 remembered set 解决）</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>对象年龄：每次 Young GC 存活 age+1，达到 <code>-XX:MaxTenuringThreshold</code>（默认 15，4 位存储上限）进老年代。</li>
+<li><strong>动态年龄判定</strong>：Survivor 中同年龄对象总大小 &gt; Survivor 一半，则 &gt;&#x3D; 该年龄的直接进老年代。</li>
+<li><strong>空间分配担保</strong>：Young 前检查老年代可用空间，不足则触发 Full GC（<code>-XX:+DoEscapeAnalysis</code> 无关，参数是 <code>-XX:+HandlePromotionFailure</code> 在 6u24 后固定行为）。</li>
+<li>【坑】大对象直接进老年代（<code>-XX:PretenureSizeThreshold</code>，仅 Serial&#x2F;ParNew 生效）→ 频繁创建大数组会导致老年代快速填满，触发 Full GC 风暴。</li>
+</ul>
+<h2 id="6-垃圾收集器演进（背这条时间线）"><a href="#6-垃圾收集器演进（背这条时间线）" class="headerlink" title="6. 垃圾收集器演进（背这条时间线）"></a>6. 垃圾收集器演进（背这条时间线）</h2><table>
+<thead>
+<tr>
+<th>收集器</th>
+<th>区域</th>
+<th>算法</th>
+<th>特点</th>
+<th>状态</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Serial &#x2F; Serial Old</td>
+<td>Young&#x2F;Old</td>
+<td>复制&#x2F;整理</td>
+<td>单线程，Stop The World，客户端模式</td>
+<td>仍在（RMI、小堆）</td>
+</tr>
+<tr>
+<td>ParNew</td>
+<td>Young</td>
+<td>复制</td>
+<td>Serial 的多线程版，配 CMS</td>
+<td>JDK 15 移除并行&#x2F;串行收集器一部分</td>
+</tr>
+<tr>
+<td>Parallel Scavenge &#x2F; Parallel Old</td>
+<td>Young&#x2F;Old</td>
+<td>复制&#x2F;整理</td>
+<td><strong>吞吐量优先</strong>，JDK 8 默认（Young+Old）</td>
+<td>默认</td>
+</tr>
+<tr>
+<td>CMS</td>
+<td>Old</td>
+<td>标记-清除</td>
+<td><strong>低停顿</strong>，并发标记清除</td>
+<td><strong>JDK 14 移除</strong></td>
+</tr>
+<tr>
+<td>G1</td>
+<td>全堆</td>
+<td>Region + 复制&#x2F;整理</td>
+<td>可预测停顿 <code>-XX:MaxGCPauseMillis=200</code>，JDK 9+ 默认</td>
+<td>主流</td>
+</tr>
+<tr>
+<td>ZGC &#x2F; Shenandoah</td>
+<td>全堆</td>
+<td>着色指针&#x2F;读屏障 + 整理</td>
+<td><strong>亚毫秒级停顿</strong>，TB 级堆</td>
+<td>JDK 15 正式（ZGC）、17 生产可用</td>
+</tr>
+<tr>
+<td>Epsilon</td>
+<td>全堆</td>
+<td>无回收</td>
+<td>分配即测试（短生命周期任务）</td>
+<td>实验</td>
+</tr>
+</tbody></table>
+<h3 id="CMS-四阶段（经典问答）"><a href="#CMS-四阶段（经典问答）" class="headerlink" title="CMS 四阶段（经典问答）"></a>CMS 四阶段（经典问答）</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">初始标记 (STW, 只标记 GC Roots 直接可达 -&gt; 快)</span><br><span class="line">并发标记 (与用户线程并发, 期间对象图变化记录在卡表)</span><br><span class="line">重新标记 (STW, 修正并发期间变动 -&gt; 增量更新)</span><br><span class="line">并发清除 (与用户线程并发)</span><br></pre></td></tr></table></figure>
+
+<p>CMS 的三个硬伤（面试官想听的就是这些）：</p>
+<ol>
+<li><strong>浮动垃圾</strong>：并发清除阶段新产生的垃圾只能下次回收，所以必须提前触发（默认堆使用率 68%，<code>-XX:+UseConcMarkSweepGC -XX:CMSInitiatingOccupancyFraction=75 -XX:+UseCMSInitiatingOccupancyOnly</code>）。</li>
+<li><strong>标记-清除产生碎片</strong> -&gt; 分配大对象失败触发<strong>单线程 Serial Old Full GC 兜底</strong>，停顿极长（Concurrent Mode Failure）。</li>
+<li>并发阶段占用 CPU 核（默认 (核数+3)&#x2F;4），机器核数少时吞吐下降明显。</li>
+</ol>
+<ul>
+<li>【坑】<code>-XX:+CMSScavengeBeforeRemark</code> 降低重新标记耗时；<code>-XX:+CMSParallelRemarkEnabled</code>。</li>
+</ul>
+<h3 id="G1-要点"><a href="#G1-要点" class="headerlink" title="G1 要点"></a>G1 要点</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">堆划分为约 2048 个 Region，逻辑上的 Eden/Survivor/Old + Humongous（&gt; Region 50% 的大对象）</span><br><span class="line">回收粒度：Mixed GC = Young + 部分价值最高的 Old Region（&quot;Garbage First&quot; 名字来源）</span><br><span class="line">停顿预测模型：-XX:MaxGCPauseMillis（默认 200ms），根据历史耗时挑选 Region 数量</span><br><span class="line">并发标记周期：初始标记(在 Young GC 中) -&gt; 根区域扫描 -&gt; 并发标记 -&gt; 再次标记 -&gt; 清理</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】G1 的 Full GC 在 JDK 10 前是<strong>单线程 Serial Old</strong>，JDK 10+ 才并行化。G1 出现频繁 Full GC 说明 Region&#x2F;停顿目标设置不合理或内存真的不够。</li>
+<li>【坑】Humongous 分配可能提前触发并发标记；JDK 12 起 Humongous 回收更积极。大对象多时考虑调大 <code>-XX:G1HeapRegionSize</code>。</li>
+<li>【坑】<code>-XX:G1NewSizePercent</code>&#x2F;<code>MaxNewSizePercent</code> 随意设置会破坏停顿模型。</li>
+<li>【坑】-Xmx 与 -Xms 建议相等，避免堆动态扩缩抖动（容器场景尤其重要）。</li>
+</ul>
+<h3 id="ZGC-分代-ZGC（Java-21-加分项）"><a href="#ZGC-分代-ZGC（Java-21-加分项）" class="headerlink" title="ZGC &#x2F; 分代 ZGC（Java 21 加分项）"></a>ZGC &#x2F; 分代 ZGC（Java 21 加分项）</h3><ul>
+<li>着色指针（load barriers + colored pointers）实现并发标记、并发转移（Relocation Set 压缩），停顿与堆大小无关（&lt;1ms，JDK 21 分代 ZGC 后进一步降低开销）。</li>
+<li>代价：吞吐低于 G1，需要更多 CPU 和内存裕量（约 15%~25% 额外开销，分代后收窄）。</li>
+<li>选型：堆 &gt; 8G 且对 P99 延迟敏感 -&gt; ZGC；吞吐优先的批处理 -&gt; Parallel GC；通用在线服务 8~32G -&gt; G1。</li>
+</ul>
+<h2 id="7-调优参数与容器"><a href="#7-调优参数与容器" class="headerlink" title="7. 调优参数与容器"></a>7. 调优参数与容器</h2><figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># 基础</span></span><br><span class="line">-Xms4g -Xmx4g -Xmn1g -Xss512k</span><br><span class="line">-XX:MetaspaceSize=256m -XX:MaxMetaspaceSize=512m</span><br><span class="line">-XX:MaxDirectMemorySize=512m</span><br><span class="line">-XX:+UseG1GC -XX:MaxGCPauseMillis=100 -XX:InitiatingHeapOccupancyPercent=35</span><br><span class="line"><span class="comment"># GC 日志（JDK 9+ 统一日志）</span></span><br><span class="line">-Xlog:gc*:file=gc.log:<span class="keyword">time</span>,<span class="built_in">uptime</span>,level,tags:filecount=5,filesize=20m</span><br><span class="line"><span class="comment"># 老写法 JDK 8：-XX:+PrintGCDetails -XX:+PrintGCDateStamps -Xloggc:gc.log</span></span><br><span class="line"><span class="comment"># OOM 时自动 dump（面试常问&quot;线上怎么抓&quot;）</span></span><br><span class="line">-XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/data/dump/</span><br><span class="line">-XX:+ExitOnOutOfMemoryError -XX:OnOutOfMemoryError=<span class="string">&quot;kill -9 %p&quot;</span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>【坑】<strong>容器内 JVM 内存感知</strong>：JDK 8u191+ &#x2F; 10+ 默认 <code>UseContainerSupport</code>，<code>-Xmx</code> 按 cgroup limit 的 25% 起算，<code>MaxRAMPercentage=75</code> 才是合理值。老版本（&lt;8u191）读宿主机内存导致 OOMKilled（<strong>注意：OOMKilled 是内核杀进程，日志里没有 java.lang.OutOfMemoryError</strong>，判断依据是 <code>dmesg</code> &#x2F; <code>kubectl describe pod</code> 的 <code>Reason: OOMKilled</code>）。</li>
+<li>【坑】堆内存 ≠ 进程内存：Metaspace、线程栈（线程数 × Xss）、Direct Memory、GC&#x2F;JIT 结构、Socket buffer 都要留。容器 limit 应至少为 Xmx + 25%~50%。</li>
+<li>【坑】<code>-XX:+UseLargePages</code> 在容器里通常需要额外挂载 <code>/dev/shm</code> 或配置 hugepages，否则静默失效。</li>
+<li>【坑】线程数不是越多越好：<code>-XX:ActiveProcessorCount</code> 在容器里影响 JIT&#x2F;GC 线程&#x2F;默认 ForkJoinPool 大小。</li>
+</ul>
+<h2 id="8-排查工具与实战"><a href="#8-排查工具与实战" class="headerlink" title="8. 排查工具与实战"></a>8. 排查工具与实战</h2><table>
+<thead>
+<tr>
+<th>工具</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>jps</code></td>
+<td>列出 Java 进程</td>
+</tr>
+<tr>
+<td><code>jstat -gcutil &lt;pid&gt; 1s</code></td>
+<td>GC 各代占比、次数、耗时（<strong>先看这个判断是否 GC 问题</strong>）</td>
+</tr>
+<tr>
+<td><code>jmap -heap &lt;pid&gt;</code> &#x2F; <code>jmap -dump:live,format=b,file=a.hprof &lt;pid&gt;</code></td>
+<td>堆配置 &#x2F; 导出堆</td>
+</tr>
+<tr>
+<td><code>jstack &lt;pid&gt;</code>（或 <code>jcmd &lt;pid&gt; Thread.print</code>）</td>
+<td>线程栈，查死锁、CPU 100%</td>
+</tr>
+<tr>
+<td><code>jcmd &lt;pid&gt; GC.heap_info</code> &#x2F; <code>VM.native_memory</code></td>
+<td>比 jmap 更安全（不会 STW 太久）</td>
+</tr>
+<tr>
+<td><code>jconsole</code> &#x2F; <code>VisualVM</code> &#x2F; JDK Mission Control</td>
+<td>可视化</td>
+</tr>
+<tr>
+<td><strong>Arthas</strong></td>
+<td>线上诊断首选：<code>dashboard</code> <code>thread -n 5</code> <code>jad</code> <code>watch</code> <code>trace</code> <code>profiler</code> <code>heapdump</code></td>
+</tr>
+<tr>
+<td><code>async-profiler</code></td>
+<td>火焰图（安全，基于 signal）</td>
+</tr>
+<tr>
+<td>MAT &#x2F; JProfiler</td>
+<td>分析 hprof，看 Dominator Tree、Leak Suspects</td>
+</tr>
+</tbody></table>
+<h3 id="实战套路（面试要能讲流程）"><a href="#实战套路（面试要能讲流程）" class="headerlink" title="实战套路（面试要能讲流程）"></a>实战套路（面试要能讲流程）</h3><p><strong>CPU 100%</strong></p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">top -H -p &lt;pid&gt;              <span class="comment"># 找到最耗 CPU 的线程 PID</span></span><br><span class="line"><span class="built_in">printf</span> <span class="string">&quot;%x\n&quot;</span> &lt;tid&gt;          <span class="comment"># 转 16 进制 nid</span></span><br><span class="line">jstack &lt;pid&gt; | grep -A 30 <span class="string">&quot;nid=0x1a2b&quot;</span>    <span class="comment"># 定位代码行</span></span><br><span class="line"><span class="comment"># 常见结论：死循环、频繁 GC（此时看 jstat，线程名是 GC Thread）、正则回溯、HashMap 并发成环</span></span><br></pre></td></tr></table></figure>
+
+<p><strong>频繁 Full GC &#x2F; OOM: Java heap space</strong></p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">1. jstat -gcutil 看 FGC 增长速率与 O 区回收后占用（回收后仍 &gt;80% -&gt; 内存泄漏或真需要更多内存）</span><br><span class="line">2. dump + MAT Dominator Tree 找最大保留集</span><br><span class="line">3. 典型答案：缓存无上限、ThreadLocal 未 remove、集合只增不减（静态 Map 存回调）、</span><br><span class="line">   大 List 一次性查出（分页缺失）、Stream 未关闭连接、日志对象引用</span><br></pre></td></tr></table></figure>
+
+<p><strong>OOM 类型与对应原因（高频选择题）</strong></p>
+<table>
+<thead>
+<tr>
+<th>报错</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Java heap space</code></td>
+<td>泄漏或堆太小&#x2F;大对象</td>
+</tr>
+<tr>
+<td><code>Metaspace</code></td>
+<td>动态生成类过多（CGLIB&#x2F;字节码增强&#x2F;Groovy 脚本&#x2F;反射代理每请求 new）</td>
+</tr>
+<tr>
+<td><code>unable to create new native thread</code></td>
+<td>线程数超限（<code>ulimit -u</code>、<code>vm.max_map_count</code>、线程池失控）</td>
+</tr>
+<tr>
+<td><code>GC overhead limit exceeded</code></td>
+<td>98% 时间在 GC 且回收 &lt;2%</td>
+</tr>
+<tr>
+<td>Direct buffer memory</td>
+<td>Netty&#x2F;NIO 未 release，<code>PlatformDependent</code> 计数器</td>
+</tr>
+<tr>
+<td><code>StackOverflowError</code></td>
+<td>递归、<code>toString</code> 自引用、循环依赖的 <code>equals</code></td>
+</tr>
+</tbody></table>
+<ul>
+<li>【坑】<code>OutOfMemoryError</code> 抛出后 JVM 状态不确定，不建议 catch 后继续运行；正确做法：dump + 快速失败重启（K8s 下让它退出）。</li>
+<li>【坑】<code>-XX:+HeapDumpOnOutOfMemoryError</code> 在大堆（&gt;10G）时 dump 耗时数十秒且占磁盘，需要预留空间；<code>jmap -dump:live</code> 会先触发一次 Full GC。</li>
+</ul>
+<h2 id="9-字节码与执行引擎（进阶加分）"><a href="#9-字节码与执行引擎（进阶加分）" class="headerlink" title="9. 字节码与执行引擎（进阶加分）"></a>9. 字节码与执行引擎（进阶加分）</h2><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// javap -c -p 看指令：</span></span><br><span class="line"><span class="comment">// 局部变量表 slot 0 是 this；int/引用占 1 slot，long/double 占 2</span></span><br><span class="line"><span class="comment">// 方法调用指令：invokestatic(静态) invokespecial(私有/构造/父类) invokevirtual(虚方法,多态)</span></span><br><span class="line"><span class="comment">//              invokeinterface(接口) invokedynamic(lambda/字符串拼接/动态语言)</span></span><br><span class="line"><span class="comment">// 【坑】i++ 与 ++i 在字节码层面都是 iconst/incr + 存回，语义差别只在&quot;取值时机&quot;；</span></span><br><span class="line"><span class="comment">//      i = i++ 不改变 i（先把旧值压栈，加完再被旧值覆盖）</span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>执行模式：解释器 + JIT（C1 客户端编译 &#x2F; C2 服务端优化 &#x2F; Graal）。分层编译 <code>-XX:TieredStopAtLevel</code>（默认 4）。</li>
+<li>热点判定：<strong>方法调用计数器 + OSR（循环回边计数器）</strong>，阈值与编译级别相关（C2 约 1 万次量级）。</li>
+<li>【坑】JIT 优化基于<strong>假设</strong>（类型profile、分支profile），假设失效会 <strong>deoptimize</strong>（回退解释器 + 重新编译），典型诱因：多态接口出现新实现类。表现为”跑着跑着变慢”。</li>
+<li>【坑】逃逸分析、内联（<code>-XX:MaxInlineSize</code>&#x2F;<code>FreqInlineSize</code>）是性能优化真正的来源，不是”减少对象创建”的手写技巧。</li>
+</ul>
+<h2 id="10-高频追问清单"><a href="#10-高频追问清单" class="headerlink" title="10. 高频追问清单"></a>10. 高频追问清单</h2><ol>
+<li>JVM 内存区域划分，哪些线程共享、哪些会 OOM？</li>
+<li>JDK 8 为什么去掉永久代？字符串常量池、静态变量到底在哪？</li>
+<li>双亲委派流程、意义、哪些场景打破了它？怎么自定义 ClassLoader？</li>
+<li>如何判断对象可回收？GC Roots 有哪些？四种引用的应用？</li>
+<li>分代的依据是什么？对象什么时候进老年代？（年龄、动态年龄、大对象、担保）</li>
+<li>CMS 和 G1 的区别？各自的停顿来源？</li>
+<li>什么是 STW？哪些操作必须 STW？（安全点 safepoint、长时间无安全点如某些循环）</li>
+<li>一次线上 OOM&#x2F;频繁 Full GC 你怎么排查？说清工具链和决策依据。</li>
+<li>安全点与卡表（write barrier）在 GC 中的作用？</li>
+<li>逃逸分析的三种优化？它有什么不确定性？</li>
+<li>容器化部署 JVM 参数怎么配？OOMKilled 和 OutOfMemoryError 的区别？</li>
+</ol>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/Java/" rel="tag"># Java</a>
+              <a href="/tags/JVM/" rel="tag"># JVM</a>
+              <a href="/tags/%E9%9D%A2%E8%AF%95/" rel="tag"># 面试</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/java/interview/03-generics-exception-io-reflection/" rel="prev" title="Java 面试 03：泛型 &#x2F; 异常 &#x2F; IO &#x2F; 反射与代理">
+                  <i class="fa fa-angle-left"></i> Java 面试 03：泛型 / 异常 / IO / 反射与代理
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/java/interview/05-concurrency-jmm-locks/" rel="next" title="Java 面试 05：并发（上）线程、JMM 与锁">
+                  Java 面试 05：并发（上）线程、JMM 与锁 <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">my</span>
+  </div>
+<div class="wordcount">
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-chart-line"></i>
+    </span>
+    <span title="站点总字数">4.5m</span>
+  </span>
+  <span class="post-meta-item">
+    <span class="post-meta-item-icon">
+      <i class="fa fa-coffee"></i>
+    </span>
+    <span title="站点阅读时长">67:52</span>
+  </span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" rel="noopener" target="_blank">Hexo</a> & <a href="https://theme-next.js.org/" rel="noopener" target="_blank">NexT.Gemini</a> 强力驱动
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+
+</body>
+</html>
